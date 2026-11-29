@@ -14,4 +14,12 @@ internal sealed class CoursesApi(CoursesDbContext db) : ICoursesApi
             .Where(c => c.Id == courseId)
             .Select(c => new CourseSummary(c.Id, c.Title, c.InstructorId, c.Price, c.Capacity, c.Status == CourseStatus.Published))
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<CourseSummary>> GetCoursesAsync(
+        IReadOnlyCollection<Guid> courseIds, CancellationToken cancellationToken = default) =>
+        await db.Courses
+            .AsNoTracking()
+            .Where(c => courseIds.Contains(c.Id))
+            .Select(c => new CourseSummary(c.Id, c.Title, c.InstructorId, c.Price, c.Capacity, c.Status == CourseStatus.Published))
+            .ToListAsync(cancellationToken);
 }

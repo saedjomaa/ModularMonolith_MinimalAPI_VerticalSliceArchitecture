@@ -7,6 +7,8 @@ namespace CourseHub.Courses.Contracts;
 public interface ICoursesApi
 {
     Task<CourseSummary?> GetCourseAsync(Guid courseId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CourseSummary>> GetCoursesAsync(IReadOnlyCollection<Guid> courseIds, CancellationToken cancellationToken = default);
 }
 
 public sealed record CourseSummary(

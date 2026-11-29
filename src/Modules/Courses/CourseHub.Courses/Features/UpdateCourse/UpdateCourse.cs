@@ -1,9 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using CourseHub.Courses.Contracts.Events;
 using CourseHub.Courses.Domain;
 using CourseHub.Courses.Infrastructure;
 using CourseHub.Shared.Auth;
 using CourseHub.Shared.Endpoints;
+using CourseHub.Shared.Events;
 using CourseHub.Shared.Handlers;
 using CourseHub.Shared.Results;
 using Microsoft.AspNetCore.Builder;
@@ -26,7 +28,7 @@ internal static class UpdateCourse
         [Range(Course.MinPrice, Course.MaxPrice)] decimal? Price,
         [Range(1, Course.MaxCapacity)] int Capacity);
 
-    internal sealed class Handler(CoursesDbContext db) : IHandler
+    internal sealed class Handler(CoursesDbContext db, IEventBus eventBus, TimeProvider clock) : IHandler
     {
         public async Task<Result> HandleAsync(Guid courseId, Guid actorId, Request request, CancellationToken cancellationToken)
         {
@@ -36,6 +38,7 @@ internal static class UpdateCourse
                 return CourseErrors.NotFound;
             }
 
+            var previousCapacity = course.Capacity;
             var updated = course.Update(actorId, request.Title, request.Description, request.Price, request.Capacity);
             if (updated.IsFailure)
             {
@@ -49,6 +52,14 @@ internal static class UpdateCourse
             catch (DbUpdateConcurrencyException)
             {
                 return CourseErrors.ConcurrencyConflict;
+            }
+
+            // Tell Enrollment, after saving, so it can sync seats and promote the waitlist (ENR-04).
+            if (course.Capacity != previousCapacity)
+            {
+                await eventBus.PublishAsync(
+                    new CourseCapacityChanged(Guid.CreateVersion7(), clock.GetUtcNow(), course.Id, course.Capacity),
+                    cancellationToken);
             }
 
             return Result.Success();

@@ -13,7 +13,7 @@ Arabic version: `../../Phases.txt`.
 | 0 | Skeleton | Done (2026-11-27) |
 | 1 | Users | Done (2026-11-27) |
 | 2 | Courses | Done (2026-11-28) |
-| 3 | Enrollment | Not started |
+| 3 | Enrollment | Done (2026-11-28) |
 | 4 | Billing | Not started |
 | 5 | Notifications | Not started |
 | 6 | Tests and finishing | Not started |
@@ -143,6 +143,34 @@ Arabic version: `../../Phases.txt`.
 - Fill the course; the next student is waitlisted.
 - Cancel an enrollment; the first waitlisted student gets the seat.
 - Parallel enroll requests never exceed capacity.
+
+**Result:**
+- `CourseSeats` aggregate (id = course id) holds the active `StudentEnrollment`s, the `WaitlistEntry` FIFO and the capacity. It enforces ENR-01 to ENR-05:
+  - `Enroll` gives a seat or a waitlist position.
+  - `Cancel` promotes from the waitlist.
+  - `Confirm` is ready for Phase 4.
+  - `LeaveWaitlist` and `ChangeCapacity`.
+- The entity is named `StudentEnrollment`, because a class called `Enrollment` would clash with the `CourseHub.Enrollment` namespace.
+- Concurrency (ENR-02):
+  - every change updates the `CourseSeats` row (`SeatsTaken`, `Version`), so its `rowversion` detects parallel writes
+  - `SeatsWriter` reloads and retries up to 8 times with jittered backoff
+  - filtered unique indexes back up ENR-05 in the database
+- Domain events (the first real use of `AggregateRoot.DomainEvents`) become integration events `EnrollmentCreated`, `EnrollmentConfirmed` and `EnrollmentCancelled`. They are published only after a successful save. Nobody consumes them yet; Billing will in Phase 4.
+- First integration event between modules: Courses publishes `CourseCapacityChanged` when capacity changes, and Enrollment syncs its seats and promotes the waitlist.
+- Slices:
+  - `POST /enrollments` (student)
+  - `POST /enrollments/{id}/cancel` (student)
+  - `DELETE /enrollments/waitlist/{courseId}` (student; added so a waitlisted student can leave)
+  - `GET /enrollments/mine` (student)
+  - `GET /enrollments/courses/{courseId}/students` (owning instructor, ENR-07; names and contacts through `IUsersApi`)
+- `ICoursesApi.GetCoursesAsync` (batch) was added.
+- Database: `enrollment.CourseSeats`, `enrollment.Enrollments` and `enrollment.WaitlistEntries`.
+- Verified:
+  - build has 0 warnings; 21 architecture tests pass
+  - 26 of 26 Phase 3 checks pass, **3 runs in a row**. They cover ENR-01…07, waitlist positions, promotion on cancel, promotion through `CourseCapacityChanged`, leaving the waitlist, and a **race of 12 parallel enrollments into capacity 3**: exactly 3 enrolled, 9 waitlisted, positions 1…9, SQL count 3, and no errors
+  - regressions pass: Phase 1 19, error shape 9, login 4, Phase 2 23
+- Found and fixed during verification: with only 3 retries, 4 of 12 racing requests failed with 409. Capacity was never exceeded, but those requests should have been waitlisted. With 8 retries and jitter, all 12 succeed.
+- Known limitation: when capacity is lowered below the seats already taken, existing seats are kept (nobody is removed), and new enrollments go to the waitlist.
 
 ## Phase 4 — Billing
 
