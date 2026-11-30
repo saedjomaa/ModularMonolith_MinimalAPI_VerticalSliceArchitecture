@@ -35,6 +35,7 @@
     <Project Path="src/Modules/Users/CourseHub.Users/CourseHub.Users.csproj" />
   </Folder>
   <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/CourseHub.Shared.Infrastructure/CourseHub.Shared.Infrastructure.csproj" />
     <Project Path="src/Shared/CourseHub.Shared/CourseHub.Shared.csproj" />
   </Folder>
   <Folder Name="/tests/">

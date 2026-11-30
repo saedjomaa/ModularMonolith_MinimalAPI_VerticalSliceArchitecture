@@ -7,10 +7,10 @@ using Microsoft.AspNetCore.Http.Metadata;
 namespace CourseHub.Shared.Endpoints;
 
 /*
- هدف هذا الملف: أن "يعرف" كل Endpoint كل الاستجابات الممكنة، فتظهر في OpenAPI / Scalar.
- - ProducesErrors: يكتبها كل Slice ليعلن أخطاء العمل الخاصة به (مثل 409 Users.EmailTaken).
- - WithStandardResponses: تُطبَّق مرة واحدة على كل الـ Endpoints، وتضيف تلقائيًا
-   400 (إذا كان هناك Body) و401 و403 (حسب الصلاحيات) و500.
+ Purpose of this file: every endpoint "knows" all the responses it can return, so they appear in OpenAPI / Scalar.
+ - ProducesErrors: written by each slice to declare its business errors (e.g. 409 Users.EmailTaken).
+ - WithStandardResponses: applied once to all endpoints; it adds automatically
+   400 (when there is a body), 401 and 403 (based on authorization) and 500.
  */
 public static class EndpointResponseExtensions
 {

@@ -9,13 +9,13 @@ public static class ResultHttpExtensions
 {
 
     /*
-     كيف تعمل الثلاثة ملفات معًا؟
-    Domain:    course.Publish() → حصل خطأ لان اليوزر لم يدخل السعر → Result.Failure(CourseErrors.PriceRequired)
-    Handler:   يرجع الـ Result كما هو
+     How do the three files work together?
+    Domain:    course.Publish() → fails because the user didn't set a price → Result.Failure(CourseErrors.PriceRequired)
+    Handler:   returns the Result as it is
     Endpoint:  result.IsSuccess ? TypedResults.NoContent() : result.ToProblem()
     Client:    409 + ProblemDetails
 
-    تظهر بهذا الشكل (نفس الشكل لكل الأخطاء، وأخطاء 400 تضيف errors لكل حقل)
+    It looks like this (the same shape for every error; 400 errors add "errors" per field)
      {
           "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
           "title": "Conflict",

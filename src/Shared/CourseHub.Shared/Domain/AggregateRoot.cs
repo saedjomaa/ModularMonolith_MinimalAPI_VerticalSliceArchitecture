@@ -1,18 +1,18 @@
 namespace CourseHub.Shared.Domain;
 
 /*
-    هذا الكلاس يرث من Entity، ويمثل جذر التجميع (Aggregate Root): الكيان الرئيسي الذي يحرس مجموعة من البيانات المرتبطة، ولا يُعدَّل شيء منها إلا من خلاله.
-   مثال من مشروعنا: الـ Aggregate المسمى CourseSeats في وحدة التسجيلات يضم التسجيلات وقائمة الانتظار. لا يمكن إضافة تسجيل مباشرة، بل عبر دالة مثل courseSeats.Enroll(studentId)، وهي التي تتحقق من السعة (ENR-02).
-   ما يضيفه فوق Entity:
-   قائمة Domain Events: عندما تحدث عملية مهمة داخل الكيان، يسجّل حدثًا عبر Raise(...).
-   الخاصية DomainEvents تتيح قراءة القائمة فقط، فلا يستطيع أحد تعديلها من الخارج.
-   الدالة ClearDomainEvents() تفرّغ القائمة بعد معالجة الأحداث، حتى لا تُعالج مرتين.
+    This class inherits from Entity and represents an aggregate root: the main entity that guards a group of related data. Nothing in the group is changed except through it.
+   Example from this project: the CourseSeats aggregate in the Enrollment module holds the enrollments and the waitlist. An enrollment can't be added directly, only through a method such as courseSeats.Enroll(studentId), which checks the capacity (ENR-02).
+   What it adds on top of Entity:
+   A list of domain events: when something important happens inside the entity, it records an event with Raise(...).
+   The DomainEvents property exposes the list read-only, so nobody can change it from outside.
+   ClearDomainEvents() empties the list after the events are handled, so they are not handled twice.
    */
 /// <summary>
 /// Entry point of a consistency boundary. Collects domain events raised by its methods;
-/// the module turns them into side effects (or integration events) after saving.
+/// on save, the module's OutboxInterceptor turns them into outbox messages in the same transaction.
 /// </summary>
-public abstract class AggregateRoot<TId> : Entity<TId>
+public abstract class AggregateRoot<TId> : Entity<TId>, IHasDomainEvents
     where TId : notnull
 {
     private readonly List<IDomainEvent> _domainEvents = [];

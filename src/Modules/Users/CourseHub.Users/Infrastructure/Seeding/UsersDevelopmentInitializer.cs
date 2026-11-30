@@ -10,10 +10,10 @@ using Microsoft.Extensions.Options;
 namespace CourseHub.Users.Infrastructure.Seeding;
 
 /*
- يعمل عند تشغيل التطبيق في بيئة Development فقط:
- 1) يطبّق الـ Migrations الخاصة بوحدة Users على قاعدة البيانات.
- 2) ينشئ حساب المدرّب الافتراضي إذا لم يكن موجودًا (USR-04).
- الأدوار نفسها تُنشأ عبر الـ Migration (RoleConfiguration) وليس هنا.
+ Runs at startup, in the Development environment only:
+ 1) Applies the Users module's migrations to the database.
+ 2) Creates the default instructor account if it doesn't exist (USR-04).
+ The roles themselves are created by the migration (RoleConfiguration), not here.
  */
 /// <summary>
 /// Development only: applies the Users migrations and seeds the default instructor (USR-04).

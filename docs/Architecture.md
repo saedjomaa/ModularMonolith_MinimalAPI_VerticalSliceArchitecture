@@ -13,7 +13,8 @@ ModularMonolith_VerticalSliceArchitecture/
 │   ├── Bootstrapper/
 │   │   └── CourseHub.Api/                 Host: Program.cs, module registration, OpenAPI, auth
 │   ├── Shared/
-│   │   └── CourseHub.Shared/              Building blocks shared by all modules
+│   │   ├── CourseHub.Shared/              Building blocks shared by all modules (no EF Core)
+│   │   └── CourseHub.Shared.Infrastructure/  EF Core building blocks: Outbox / Inbox messaging
 │   └── Modules/
 │       ├── Users/
 │       │   ├── CourseHub.Users/
@@ -54,9 +55,10 @@ CourseHub.Courses.Contracts/
 
 | Project | May reference |
 |---|---|
-| `CourseHub.Shared` | Framework packages only |
+| `CourseHub.Shared` | Framework packages only (no EF Core) |
+| `CourseHub.Shared.Infrastructure` | `CourseHub.Shared` + EF Core (Outbox/Inbox). Never a module |
 | `CourseHub.<X>.Contracts` | `CourseHub.Shared` only (no EF, no ASP.NET) |
-| `CourseHub.<X>` | `CourseHub.Shared`, its own Contracts, **other modules' Contracts** |
+| `CourseHub.<X>` | `CourseHub.Shared`, `CourseHub.Shared.Infrastructure`, its own Contracts, **other modules' Contracts** |
 | `CourseHub.Api` | `CourseHub.Shared` and every module project (for registration only) |
 
 Forbidden:
@@ -68,8 +70,38 @@ These rules are checked by `tests/CourseHub.ArchitectureTests`.
 
 ## 4. Communication between modules
 
-1. **Synchronous queries**: through an interface in the target's Contracts (e.g. `ICoursesApi.GetCourseForEnrollment(courseId)`), implemented `internal` inside the target module.
-2. **Asynchronous events**: integration events (records in Contracts), published through the in-process event bus in `CourseHub.Shared` after `SaveChanges` succeeds.
+1. **Synchronous queries**: through an interface in the target's Contracts (e.g. `ICoursesApi.GetCourseAsync(courseId)`), implemented `internal` inside the target module.
+2. **Asynchronous events**: integration events (records in Contracts), delivered reliably through each module's **Outbox** and **Inbox** (`CourseHub.Shared.Infrastructure/Messaging`).
+
+### Outbox / Inbox (reliable, eventually consistent)
+
+```
+Publisher module                                  Consumer module
+────────────────                                  ───────────────
+aggregate.Raise(domain event)
+SaveChanges ── ONE transaction ──┐
+  business rows                  │
+  <schema>.OutboxMessages  ◀── OutboxInterceptor<TContext> + IDomainEventMapper<TContext>
+                                 │
+OutboxProcessor<TContext> (background, ~1 s)
+  └─ for each subscriber: InboxWriter ──▶ <schema>.InboxMessages (Id = outbox Id → duplicates ignored)
+                                          InboxProcessor<TContext> (background, ~1 s)
+                                            └─ that module's IIntegrationEventHandler<T> (own DI scope)
+                                               success → ProcessedAt; failure → Attempts++, Error (retried)
+```
+
+- **No lost events**: the event is saved in the same transaction as the change. A failed save writes neither.
+- **No coupled failures**: a consumer's handler failing never affects the publisher's request; it is retried up to `Messaging:MaxAttempts` (default 5), and the last error is stored in the row.
+- **Idempotent delivery**: the inbox id equals the outbox id. Handlers must also be idempotent, because a message may run again after a crash.
+- **Eventually consistent**: consumers react about 1 second later (`Messaging:PollingInterval`).
+- Modules **never publish directly**: there is no `IEventBus`. To publish, raise a domain event in the aggregate and map it in the module's `IDomainEventMapper`.
+- Registration per module:
+  - `AddOutbox<TContext, TMapper>()` + `.AddOutboxInterceptor<TContext>(sp)` on the DbContext
+  - `AddInbox<TContext>(assembly)` for consumers
+  - `modelBuilder.AddOutboxAndInbox()`
+  - an architecture test checks that every DbContext with an outbox has the interceptor
+- Messages that are still failing after the max attempts stay in the table (`ProcessedAt IS NULL AND Attempts >= MaxAttempts`) for manual inspection.
+- Single-instance assumption: processors don't lock rows across multiple API instances.
 
 Main event flow:
 
@@ -81,7 +113,7 @@ Enrollment: EnrollmentConfirmed    ──▶ Notifications: send + log message
 Billing:    RefundCompleted        ──▶ Enrollment: cancel + promote waitlist
 ```
 
-Template simplification: the event bus is in-memory, with no outbox. This is noted as a known limitation; an outbox can be added later.
+Already flowing: `Courses: CourseCapacityChanged ──▶ Enrollment: sync seats + promote waitlist`.
 
 ## 5. Data
 

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace CourseHub.Shared.Endpoints;
 /*
- هذه واجهة صغيرة فيها دالة واحدة اسمها Map. كل Slice يكتب كلاسًا يطبّق هذه الواجهة، ويعرّف داخلها الـ Route والـ HTTP Method والصلاحيات.
+ A small interface with a single method, Map. Every slice writes a class that implements it and defines the route, the HTTP method and the authorization inside it.
  */
 /// <summary>
 /// A Minimal API endpoint belonging to one vertical slice.

@@ -6,9 +6,9 @@ using CourseHub.Shared.Results;
 namespace CourseHub.Enrollment.IntegrationEventHandlers;
 
 /*
- أول Integration Event فعلي بين وحدتين:
- عندما يغيّر المدرّب سعة الكورس في وحدة Courses، تُحدّث وحدة Enrollment مقاعدها،
- وإذا أصبحت هناك مقاعد فارغة يأخذها الطلاب من قائمة الانتظار بالترتيب (ENR-04).
+ The first real integration event between two modules:
+ when the instructor changes a course's capacity in the Courses module, the Enrollment module updates its seats,
+ and if seats became free, waitlisted students take them in order (ENR-04).
  */
 /// <summary>
 /// Courses → Enrollment: keeps the seats' capacity in sync with the course (CRS-08) and

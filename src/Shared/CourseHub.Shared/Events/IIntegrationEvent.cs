@@ -1,8 +1,8 @@
 namespace CourseHub.Shared.Events;
 
 /*
- كل حدث بين الوحدات يطبّق هذه الواجهة. لكل حدث رقم فريد (EventId) يفيد في السجلات (Logs) وفي منع المعالجة المكررة لاحقًا، ووقت الحدوث (OccurredAt).
-الأحداث الفعلية تُكتب كـ record في مشروع Contracts للوحدة التي تنشرها. مثال سيُكتب في المرحلة 4:
+ Every event between modules implements this interface. Each event has a unique number (EventId), useful in logs and for preventing duplicate processing, and the time it happened (OccurredAt).
+The actual events are written as records in the Contracts project of the module that publishes them. An example that Phase 4 will add:
 public sealed record PaymentSucceeded(
     Guid EventId, DateTimeOffset OccurredAt,
     Guid EnrollmentId, Guid InvoiceId) : IIntegrationEvent;

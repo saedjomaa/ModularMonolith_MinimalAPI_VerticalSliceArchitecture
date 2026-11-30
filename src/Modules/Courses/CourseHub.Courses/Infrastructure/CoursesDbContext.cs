@@ -1,9 +1,13 @@
 using CourseHub.Courses.Domain;
+using CourseHub.Shared.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace CourseHub.Courses.Infrastructure;
 
-/// <summary>The Courses module's own DbContext, in the "courses" schema.</summary>
+/// <summary>
+/// The Courses module's own DbContext, in the "courses" schema.
+/// Domain events of saved aggregates become outbox messages automatically (OutboxInterceptor).
+/// </summary>
 internal sealed class CoursesDbContext(DbContextOptions<CoursesDbContext> options) : DbContext(options)
 {
     public const string Schema = "courses";
@@ -14,5 +18,6 @@ internal sealed class CoursesDbContext(DbContextOptions<CoursesDbContext> option
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CoursesDbContext).Assembly);
+        modelBuilder.AddOutboxAndInbox();
     }
 }

@@ -12,12 +12,22 @@ public sealed class ModuleBoundaryTests
         Modules.SolutionReferences(Modules.Shared).ShouldBeEmpty();
     }
 
+    [Fact]
+    public void SharedInfrastructure_DependsOnlyOnShared()
+    {
+        Modules.SolutionReferences(Modules.SharedInfrastructure)
+            .Where(name => name != Modules.Shared.GetName().Name)
+            .ShouldBeEmpty("CourseHub.Shared.Infrastructure must not know any module");
+    }
+
     [Theory]
     [MemberData(nameof(Modules.Names), MemberType = typeof(Modules))]
     public void Module_DependsOnlyOnSharedAndContracts(string module)
     {
+        string[] allowedShared = [Modules.Shared.GetName().Name!, Modules.SharedInfrastructure.GetName().Name!];
+
         var forbidden = Modules.SolutionReferences(Modules.Main[module])
-            .Where(name => name != Modules.Shared.GetName().Name && !name.EndsWith(".Contracts", StringComparison.Ordinal));
+            .Where(name => !allowedShared.Contains(name) && !name.EndsWith(".Contracts", StringComparison.Ordinal));
 
         forbidden.ShouldBeEmpty($"module '{module}' must reach other modules only through their Contracts");
     }

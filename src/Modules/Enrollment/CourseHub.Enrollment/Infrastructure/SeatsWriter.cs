@@ -6,17 +6,18 @@ using Microsoft.EntityFrameworkCore;
 namespace CourseHub.Enrollment.Infrastructure;
 
 /*
- تنفيذ أي تغيير على CourseSeats مع إعادة المحاولة عند التزامن:
- إذا غيّر طلب آخر نفس الكورس في نفس اللحظة، يكتشف RowVersion ذلك عند الحفظ (DbUpdateConcurrencyException).
- عندها ننتظر وقتًا قصيرًا عشوائيًا، ونمسح ما في الذاكرة، ونعيد تحميل المقاعد من قاعدة البيانات، ونطبّق نفس العملية من جديد (حتى 8 مرات).
- بعد نجاح الحفظ فقط تُنشر الأحداث (EnrollmentCreated و EnrollmentCancelled ...).
+ Runs any change on CourseSeats, retrying on concurrency conflicts:
+ if another request changes the same course at the same moment, RowVersion detects it on save (DbUpdateConcurrencyException).
+ We then wait a short random time, clear what is in memory, reload the seats from the database and apply the same change again (up to 8 times).
+ Events (EnrollmentCreated, EnrollmentCancelled, ...) are no longer published here: the OutboxInterceptor writes them to
+ enrollment.OutboxMessages inside the same SaveChanges, so a failed save writes no event, and a retry raises them again.
  */
 /// <summary>
 /// Runs a change on a course's seats with optimistic-concurrency retries (ENR-02):
 /// load → change → save; on a conflict, wait a short jittered delay, reload and run the change again (up to 8 attempts).
-/// Domain events are published only after a successful save.
+/// Domain events become outbox messages inside the same SaveChanges (OutboxInterceptor), so a failed save writes none.
 /// </summary>
-internal sealed class SeatsWriter(EnrollmentDbContext db, EnrollmentEventPublisher publisher)
+internal sealed class SeatsWriter(EnrollmentDbContext db)
 {
     private const int MaxAttempts = 8;
 
@@ -56,8 +57,6 @@ internal sealed class SeatsWriter(EnrollmentDbContext db, EnrollmentEventPublish
                 return EnrollmentErrors.ConcurrencyConflict;
             }
 
-            var changed = seats ?? db.ChangeTracker.Entries<CourseSeats>().Select(e => e.Entity).Single();
-            await publisher.PublishAsync(changed, cancellationToken);
             return result;
         }
     }

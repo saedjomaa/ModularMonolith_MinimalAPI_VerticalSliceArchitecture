@@ -4,8 +4,8 @@ using CourseHub.Shared.Results;
 namespace CourseHub.Api.ErrorHandling;
 
 /*
- يعمل على كل ProblemDetails يكتبه الـ Framework (Validation، 401/403، 404، 500)،
- ويكمله ليصبح بنفس شكل أخطاء الـ Domain: code و traceId و instance، ومفاتيح errors بصيغة camelCase.
+ Runs on every ProblemDetails the framework writes (validation, 401/403, 404, 500)
+ and completes it to match the shape of domain errors: code, traceId and instance, with camelCase "errors" keys.
  */
 /// <summary>
 /// Completes every problem response written through <see cref="IProblemDetailsService"/> so all

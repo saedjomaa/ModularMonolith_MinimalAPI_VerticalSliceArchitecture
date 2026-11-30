@@ -16,7 +16,7 @@ partial class CoursesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128014750_InitialCourses";
+    public override string LastMigrationId => "20261129012452_AddOutboxInbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -76,6 +76,77 @@ partial class CoursesDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Status");
 
                 b.ToTable("Courses", "courses");
+            });
+
+        modelBuilder.Entity("CourseHub.Shared.Infrastructure.Messaging.InboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("int");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProcessedAt", "OccurredAt");
+
+                b.ToTable("InboxMessages", "courses");
+            });
+
+        modelBuilder.Entity("CourseHub.Shared.Infrastructure.Messaging.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("int");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProcessedAt", "OccurredAt");
+
+                b.ToTable("OutboxMessages", "courses");
             });
 #pragma warning restore 612, 618
     }

@@ -1,12 +1,12 @@
 namespace CourseHub.Shared.Domain;
 
 /*
-     هذا هو الكلاس الأساسي لأي كيان. الكيان شيء له هوية ثابتة (Id)، مثل كورس أو فاتورة أو طالب.
-    ما يقدمه:
-    الخاصية Id: من نوع عام TId، فيمكن أن تكون Guid أو غيره. وهي protected init، أي تُحدَّد مرة واحدة عند الإنشاء، ولا يمكن تغييرها من خارج الكيان.
-    مُنشئان (Constructors):
-    Entity(TId id): للإنشاء من الكود.
-    Entity() بدون معاملات: يحتاجه EF Core عند قراءة الكيان من قاعدة البيانات.
+     The base class of every entity. An entity is something with a fixed identity (Id), such as a course, an invoice or a student.
+    What it provides:
+    The Id property: of a generic type TId, so it can be a Guid or anything else. It is protected init: set once at creation and never changed from outside the entity.
+    Two constructors:
+    Entity(TId id): for creating the entity in code.
+    Entity() without parameters: needed by EF Core when it reads the entity from the database.
 */
 /// <summary>
 /// Base class for entities. Two entities are equal when they have the same type and id.

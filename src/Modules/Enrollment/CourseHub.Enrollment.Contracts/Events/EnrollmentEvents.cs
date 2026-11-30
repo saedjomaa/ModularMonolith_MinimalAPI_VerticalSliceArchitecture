@@ -5,10 +5,10 @@ using CourseHub.Shared.Events;
 namespace CourseHub.Enrollment.Contracts.Events;
 
 /*
- أحداث تنشرها وحدة Enrollment لباقي الوحدات:
- - EnrollmentCreated: تسجيل جديد بحالة Pending (مباشرة أو بعد خروج الطالب من قائمة الانتظار). ستستمع له Billing لإنشاء فاتورة.
- - EnrollmentConfirmed: التسجيل أصبح مؤكدًا. ستستمع له Notifications.
- - EnrollmentCancelled: التسجيل أُلغي.
+ Events the Enrollment module publishes for other modules:
+ - EnrollmentCreated: a new Pending enrollment (directly, or after the student leaves the waitlist). Billing will listen to create an invoice.
+ - EnrollmentConfirmed: the enrollment became Confirmed. Notifications will listen.
+ - EnrollmentCancelled: the enrollment was cancelled.
  */
 
 /// <summary>A new Pending enrollment (direct, or promoted from the waitlist). Billing will create an invoice (BIL-01).</summary>

@@ -2,6 +2,7 @@ using CourseHub.Courses.Contracts;
 using CourseHub.Courses.Infrastructure;
 using CourseHub.Shared;
 using CourseHub.Shared.Endpoints;
+using CourseHub.Shared.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -19,16 +20,20 @@ public static class CoursesModule
         var connectionString = configuration.GetConnectionString("CourseHub")
             ?? throw new InvalidOperationException("Connection string 'CourseHub' is not configured.");
 
-        services.AddDbContext<CoursesDbContext>(options => options.UseSqlServer(
-            connectionString,
-            sql => sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, CoursesDbContext.Schema)));
+        services.AddDbContext<CoursesDbContext>((sp, options) => options
+            .UseSqlServer(
+                connectionString,
+                sql => sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, CoursesDbContext.Schema))
+            .AddOutboxInterceptor<CoursesDbContext>(sp));
 
         services.AddHostedService<CoursesDevelopmentMigrator>();
         services.AddScoped<ICoursesApi, CoursesApi>();
 
+        // Courses publishes CourseCapacityChanged; it consumes no events (no inbox).
+        services.AddOutbox<CoursesDbContext, CoursesDomainEventMapper>();
+
         services.AddValidation();
         services.AddHandlersFrom(typeof(CoursesModule).Assembly);
-        services.AddIntegrationEventHandlersFrom(typeof(CoursesModule).Assembly);
         return services;
     }
 

@@ -14,6 +14,7 @@ Arabic version: `../../Phases.txt`.
 | 1 | Users | Done (2026-11-27) |
 | 2 | Courses | Done (2026-11-28) |
 | 3 | Enrollment | Done (2026-11-28) |
+| 3.5 | Reliable messaging (Outbox + Inbox) | Done (2026-11-29) |
 | 4 | Billing | Not started |
 | 5 | Notifications | Not started |
 | 6 | Tests and finishing | Not started |
@@ -171,6 +172,61 @@ Arabic version: `../../Phases.txt`.
   - regressions pass: Phase 1 19, error shape 9, login 4, Phase 2 23
 - Found and fixed during verification: with only 3 retries, 4 of 12 racing requests failed with 409. Capacity was never exceeded, but those requests should have been waitlisted. With 8 retries and jitter, all 12 succeed.
 - Known limitation: when capacity is lowered below the seats already taken, existing seats are kept (nobody is removed), and new enrollments go to the waitlist.
+
+## Phase 3.5 — Reliable messaging (Outbox + Inbox)
+
+**Why:** the in-memory event bus published after `SaveChanges`. If the process stopped, or a consumer failed, the event was lost (e.g. an enrollment without an invoice), and a consumer's failure failed the publisher's request. Billing (Phase 4) depends on events being reliable, so this phase comes first. Decided with the user on 2026-11-29.
+
+**Flow:**
+```
+Module A: SaveChanges ─ one transaction ─ business rows + OutboxMessages (written by OutboxInterceptor from domain events)
+OutboxProcessor<A> (background) ─ reads unprocessed OutboxMessages ─ copies each into the Inbox of every module that subscribes
+InboxProcessor<B> (background) ─ reads unprocessed InboxMessages ─ runs B's IIntegrationEventHandler<T> ─ marks processed / retries
+```
+
+**Adds:**
+- A new project `src/Shared/CourseHub.Shared.Infrastructure`, so `CourseHub.Shared` and the Contracts stay free of EF Core. It contains:
+  - `OutboxMessage` / `InboxMessage` entities and `modelBuilder.AddOutboxAndInbox()` (tables live in each module's own schema)
+  - `IDomainEventMapper<TContext>`: each module maps its domain events to its integration events
+  - `OutboxInterceptor<TContext>` (EF `SaveChangesInterceptor`): turns domain events into outbox rows **in the same transaction**
+  - `OutboxProcessor<TContext>` and `InboxProcessor<TContext>` (`BackgroundService`s), with retries, an attempts counter and a stored last error
+  - `InboxWriter<TContext>`: delivery is idempotent (the inbox id is the outbox id, so a duplicate delivery is ignored)
+  - `AddOutbox<TContext, TMapper>()` / `AddInbox<TContext>(assembly)` registration and `MessagingOptions` (polling interval, batch size, max attempts)
+- `IHasDomainEvents` in Shared; `AggregateRoot` implements it.
+- `Course` raises `CourseCapacityChangedDomainEvent`, and Courses maps it to `CourseCapacityChanged`.
+- An Enrollment domain-event mapper.
+- Tables `OutboxMessages` and `InboxMessages` in the `courses` and `enrollment` schemas (new migrations).
+- An architecture test: every DbContext with an outbox has the `OutboxInterceptor` registered.
+
+**Removes:**
+- `IEventBus` and `InMemoryEventBus`, so modules can no longer publish directly and bypass the outbox. Their dispatch logic moves into `InboxProcessor`.
+- `EnrollmentEventPublisher`. Its mapping moves into the Enrollment mapper, and publishing is done by the outbox.
+- The direct `eventBus.PublishAsync(...)` call in `UpdateCourse`, replaced by a domain event raised inside `Course.Update`.
+- The `IEventBus` registration in `AddSharedServices()`.
+- The "no outbox" limitation in `Architecture.md` §4.
+
+**Unchanged:** `IIntegrationEvent`, `IIntegrationEventHandler<T>`, the Contracts events, the handlers, `SeatsWriter`'s retry loop (it only stops publishing), and all endpoints.
+
+**Trade-off:** consumers are now **eventually consistent**. For example, waitlist promotion after a capacity change happens about 1 second later, not inside the request.
+
+**Verify:**
+- build, and the architecture tests (including the new interceptor test)
+- capacity change: the outbox row is processed, the Enrollment inbox row is processed, and the waitlist is promoted (after polling)
+- duplicate delivery is ignored
+- a failing handler is retried, and the error and attempts are stored
+- all earlier checks still pass, including the 12-request race
+
+**Result:**
+- Build has 0 warnings. **23 architecture tests** pass (2 new):
+  - `SharedInfrastructure_DependsOnlyOnShared`
+  - `EveryDbContextWithAnOutbox_HasTheOutboxInterceptor`. To confirm it works, I removed the interceptor from Courses on purpose: the test failed with a clear message, and I restored it.
+- 9 of 9 messaging checks pass:
+  - `EnrollmentCreated` is written to `enrollment.OutboxMessages` and processed
+  - a capacity change writes `CourseCapacityChanged` to `courses.OutboxMessages` in the same transaction, delivers it to `enrollment.InboxMessages` with the same id, the handler applies it, and both rows are marked processed
+  - an outbox message re-sent on purpose still leaves only one inbox row (idempotent)
+  - an injected broken message is retried exactly 5 times, stays unprocessed with its error stored, and gets no more attempts
+- Regressions pass: Phase 1 19/19, error shape 9/9, login 4/4, Phase 2 23/23, and Phase 3 26/26 (twice, including the 12-request race). The Phase 3 script now polls for the waitlist promotion after a capacity change.
+- Log note: EF Core logs the handled `PK_CourseSeats` conflicts from the race at Error level. They are expected and retried by `SeatsWriter`.
 
 ## Phase 4 — Billing
 

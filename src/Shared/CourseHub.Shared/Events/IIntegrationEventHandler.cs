@@ -2,7 +2,7 @@ namespace CourseHub.Shared.Events;
 
 
 /*
- الوحدة التي تريد التصرف عند حدث معيّن تكتب كلاسًا يطبّق هذه الواجهة، وتضعه في مجلد IntegrationEventHandlers داخلها
+ A module that wants to react to an event writes a class that implements this interface and puts it in its own IntegrationEventHandlers folder.
  */
 public interface IIntegrationEventHandler<in TEvent>
     where TEvent : IIntegrationEvent

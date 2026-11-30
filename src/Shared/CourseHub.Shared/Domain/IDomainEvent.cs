@@ -1,7 +1,7 @@
 namespace CourseHub.Shared.Domain;
 
 /*
-  هذه واجهة فارغة (Marker Interface) تُعلَّم بها أحداث الـ Domain، أي الأشياء التي حدثت داخل وحدة واحدة.
+  An empty (marker) interface that tags domain events: things that happened inside a single module.
  */
 /// <summary>
 /// Something that happened inside one module's domain. Never leaves the module;

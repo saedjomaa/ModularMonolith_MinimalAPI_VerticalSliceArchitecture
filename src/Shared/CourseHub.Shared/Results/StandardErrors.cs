@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Http;
 namespace CourseHub.Shared.Results;
 
 /*
- أخطاء عامة لا تخص وحدة معيّنة، ويولّدها الـ Framework نفسه (Validation، المصادقة، الصلاحيات، المسار غير الموجود، الأعطال).
- نعطيها code ثابتًا حتى يكون لكل استجابة خطأ نفس الشكل، سواء جاءت من الـ Domain أو من الـ Framework.
+ General errors that belong to no particular module and are produced by the framework itself (validation, authentication, authorization, unknown route, failures).
+ We give them fixed codes so every error response has the same shape, whether it comes from the domain or from the framework.
  */
 /// <summary>
 /// Errors produced by the framework rather than a module (validation filter, authentication,

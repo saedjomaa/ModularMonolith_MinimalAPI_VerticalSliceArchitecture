@@ -1,8 +1,8 @@
 namespace CourseHub.Shared.Results;
 
 /*
- هذان النوعان للتوثيق فقط: يظهران في OpenAPI / Scalar كشكل موحّد لكل استجابات الخطأ.
- الاستجابة الفعلية تُكتب كـ ProblemDetails، لكن بنفس هذه الحقول تمامًا.
+ These two types are for documentation only: they appear in OpenAPI / Scalar as the single shape of every error response.
+ The actual response is written as ProblemDetails, but with exactly these fields.
  */
 /// <summary>
 /// Documentation-only shape of every error response (RFC 9457 problem details plus

@@ -6,10 +6,10 @@ namespace CourseHub.Shared.Endpoints;
 public static class EndpointExtensions
 {
     /*
-     يحتوي على دالة واحدة اسمها MapEndpointsFrom(assembly)، وتعمل بثلاث خطوات:
-    تبحث في الـ Assembly الخاص بالوحدة عن كل كلاس يطبّق IEndpoint، بشرط ألا يكون abstract ولا interface. البحث يشمل الكلاسات internal، وهذا مهم لأن كل شيء في الوحدة internal.
-    تنشئ نسخة من كل كلاس عبر Activator.CreateInstance(type, nonPublic: true).
-    تستدعي Map(app) على كل نسخة، فيُسجَّل الـ Endpoint داخل مجموعة الوحدة.
+     Contains one method, MapEndpointsFrom(assembly), which works in three steps:
+    It searches the module's assembly for every class that implements IEndpoint and is neither abstract nor an interface. The search includes internal classes, which matters because everything in a module is internal.
+    It creates an instance of each class with Activator.CreateInstance(type, nonPublic: true).
+    It calls Map(app) on each instance, so the endpoint is registered inside the module's route group.
      */
     /// <summary>
     /// Finds every <see cref="IEndpoint"/> in <paramref name="assembly"/> (internal types included)

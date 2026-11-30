@@ -55,6 +55,14 @@ internal static class PublishCourse
 - IDs are `Guid` (version 7: `Guid.CreateVersion7()`).
 - Money is `decimal` with precision `(18,2)`.
 
+## Events between modules
+
+- **Never publish directly** (there is no `IEventBus`). Raise a domain event in the aggregate (`Raise(new XDomainEvent(...))`) and map it to its Contracts integration event in the module's `IDomainEventMapper<TContext>`. The outbox does the rest.
+- Integration events are `sealed record`s in the publisher's `Contracts/Events`, implementing `IIntegrationEvent`.
+- Handlers (`IIntegrationEventHandler<T>`) live in the consumer's `IntegrationEventHandlers/` folder and **must be idempotent**: the same message may run twice after a crash.
+- A handler signals failure by throwing. The inbox retries it and stores the error.
+- Tests and scripts that check a consumer's reaction must **poll**, because delivery is asynchronous.
+
 ## Visibility
 
 - Everything in a module project is `internal`, except the `<X>Module` registration class.

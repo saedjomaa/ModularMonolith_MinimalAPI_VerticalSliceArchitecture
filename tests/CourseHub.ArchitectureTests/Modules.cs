@@ -15,6 +15,8 @@ public static class Modules
 
     public static readonly Assembly Shared = typeof(SharedServiceExtensions).Assembly;
 
+    public static readonly Assembly SharedInfrastructure = typeof(Shared.Infrastructure.Messaging.OutboxMessage).Assembly;
+
     public static readonly IReadOnlyDictionary<string, Assembly> Main = new Dictionary<string, Assembly>
     {
         ["Users"] = typeof(UsersModule).Assembly,

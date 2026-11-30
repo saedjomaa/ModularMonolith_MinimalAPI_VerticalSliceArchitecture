@@ -14,11 +14,11 @@ using Microsoft.AspNetCore.Routing;
 namespace CourseHub.Users.Features.Login;
 
 /*
- تسجيل الدخول على خطوتين واضحتين:
- 1) الـ Handler يتحقق من البريد وكلمة المرور والقفل (Lockout) فقط، ويرجع الـ ClaimsPrincipal. لا يكتب شيئًا في الاستجابة.
- 2) الـ Endpoint يرجع TypedResults.SignIn(...)، وعند تنفيذه يكتب BearerTokenHandler
-    (داخل ASP.NET Core) استجابة AccessTokenResponse: accessToken و refreshToken و expiresIn.
- نفس الأسلوب المستخدم في RefreshToken.
+ Login in two clear steps:
+ 1) The handler only checks the email, the password and the lockout, and returns the ClaimsPrincipal. It writes nothing to the response.
+ 2) The endpoint returns TypedResults.SignIn(...). When it executes, the BearerTokenHandler
+    (inside ASP.NET Core) writes the AccessTokenResponse: accessToken, refreshToken and expiresIn.
+ RefreshToken uses the same approach.
  */
 /// <summary>
 /// Signs in with email and password (USR-01). The handler only validates the credentials;

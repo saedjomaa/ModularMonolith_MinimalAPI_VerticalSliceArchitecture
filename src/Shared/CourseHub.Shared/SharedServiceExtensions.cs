@@ -11,12 +11,13 @@ public static class SharedServiceExtensions
     public static IServiceCollection AddSharedServices(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<IEventBus, InMemoryEventBus>();
+        // Integration events are delivered through each module's Outbox/Inbox (CourseHub.Shared.Infrastructure),
+        // not through an in-memory bus.
         return services;
     }
 
     /*
-     تسجيل الـ Handlers تلقائي: الدالة AddIntegrationEventHandlersFrom(assembly) في SharedServiceExtensions.cs تبحث عن كل Handler في الوحدة وتسجّله في DI. كل وحدة تستدعيها في دالة AddXModule.
+     Handlers are registered automatically: AddIntegrationEventHandlersFrom(assembly) in SharedServiceExtensions.cs finds every handler in the module and registers it in DI. Each module calls it (through AddInbox) in its AddXModule method.
      */
     /// <summary>
     /// Registers every <see cref="IIntegrationEventHandler{TEvent}"/> found in <paramref name="assembly"/> as scoped.
@@ -34,8 +35,8 @@ public static class SharedServiceExtensions
     }
 
     /*
-     تسجيل الـ Handlers الخاصة بالـ Slices تلقائيًا: كل كلاس يطبّق IHandler يُسجَّل كـ Scoped باسمه هو،
-     فيطلبه الـ Endpoint مباشرة كمعامل في الـ Lambda.
+     Slice handlers are registered automatically: every class that implements IHandler is registered as scoped under its own type,
+     so the endpoint asks for it directly as a lambda parameter.
      */
     /// <summary>
     /// Registers every <see cref="Handlers.IHandler"/> found in <paramref name="assembly"/> as a scoped service of its own type.

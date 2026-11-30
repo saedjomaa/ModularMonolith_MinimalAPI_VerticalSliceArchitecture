@@ -4,13 +4,13 @@ using CourseHub.Shared.Results;
 namespace CourseHub.Courses.Domain;
 
 /*
- الكورس هو الـ Aggregate الوحيد في وحدة Courses، وكل قواعده هنا:
- - CRS-01: العنوان والوصف والمدرّب والسعر والحالة والسعة.
- - CRS-02: يبدأ كمسودة (Draft).
- - CRS-03: لا يُنشر بدون سعر ومدرّب، ولا يُحذف سعر كورس منشور.
- - CRS-04: السعة عدد صحيح موجب.
- - CRS-05: المدرّب المالك فقط يعدّل أو ينشر.
- - CRS-06: الكورس المسودة لا يراه إلا مالكه.
+ The course is the only aggregate in the Courses module, and all its rules live here:
+ - CRS-01: title, description, instructor, price, status and capacity.
+ - CRS-02: it starts as a Draft.
+ - CRS-03: it can't be published without a price and an instructor, and a published course can't lose its price.
+ - CRS-04: the capacity is a positive whole number.
+ - CRS-05: only the owning instructor can edit or publish it.
+ - CRS-06: a draft course is visible only to its owner.
  */
 /// <summary>A course offered by an instructor. Owns rules CRS-01 … CRS-06.</summary>
 internal sealed class Course : AggregateRoot<Guid>
@@ -85,7 +85,16 @@ internal sealed class Course : AggregateRoot<Guid>
             return CourseErrors.PriceRequired;
         }
 
-        return ApplyDetails(title, description, price, capacity);
+        var previousCapacity = Capacity;
+        var applied = ApplyDetails(title, description, price, capacity);
+
+        // CRS-08: Enrollment must learn about capacity changes (sync seats, promote the waitlist).
+        if (applied.IsSuccess && Capacity != previousCapacity)
+        {
+            Raise(new CourseCapacityChangedDomainEvent(Id, Capacity));
+        }
+
+        return applied;
     }
 
     /// <summary>Publishes the course (CRS-03: needs a price and an instructor; CRS-05: owner only).</summary>

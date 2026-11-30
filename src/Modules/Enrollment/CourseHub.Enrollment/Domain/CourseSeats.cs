@@ -4,12 +4,12 @@ using CourseHub.Shared.Results;
 namespace CourseHub.Enrollment.Domain;
 
 /*
- CourseSeats هو الـ Aggregate الذي يحرس مقاعد كورس واحد. كل تغيير على التسجيلات أو قائمة الانتظار يمر عبره:
- - ENR-02: عدد المقاعد المشغولة (Pending + Confirmed) لا يتجاوز السعة أبدًا.
- - ENR-03: إذا امتلأ الكورس يدخل الطالب قائمة الانتظار (الأول يدخل، الأول يخرج).
- - ENR-04: عند الإلغاء أو زيادة السعة، يأخذ أول طالب في الانتظار المقعد تلقائيًا.
- - ENR-05: لا يمكن للطالب أن يملك تسجيلين نشطين أو مكانين في الانتظار لنفس الكورس.
- كل تغيير يعدّل السطر الخاص بـ CourseSeats نفسه (SeatsTaken و UpdatedAt)، فيكشف RowVersion أي طلبين متزامنين.
+ CourseSeats is the aggregate that guards one course's seats. Every change to the enrollments or the waitlist goes through it:
+ - ENR-02: taken seats (Pending + Confirmed) never exceed the capacity.
+ - ENR-03: when the course is full, the student joins the waitlist (first in, first out).
+ - ENR-04: on a cancellation or a capacity increase, the first waitlisted student takes the seat automatically.
+ - ENR-05: a student can't hold two active enrollments or two waitlist places for the same course.
+ Every change updates the CourseSeats row itself (SeatsTaken and UpdatedAt), so RowVersion detects any two concurrent requests.
  */
 /// <summary>
 /// Seats of one course (Id = course id): active enrollments, the waitlist and the capacity.

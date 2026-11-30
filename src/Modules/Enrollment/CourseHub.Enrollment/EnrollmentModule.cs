@@ -1,6 +1,7 @@
 using CourseHub.Enrollment.Infrastructure;
 using CourseHub.Shared;
 using CourseHub.Shared.Endpoints;
+using CourseHub.Shared.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -18,17 +19,21 @@ public static class EnrollmentModule
         var connectionString = configuration.GetConnectionString("CourseHub")
             ?? throw new InvalidOperationException("Connection string 'CourseHub' is not configured.");
 
-        services.AddDbContext<EnrollmentDbContext>(options => options.UseSqlServer(
-            connectionString,
-            sql => sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, EnrollmentDbContext.Schema)));
+        services.AddDbContext<EnrollmentDbContext>((sp, options) => options
+            .UseSqlServer(
+                connectionString,
+                sql => sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, EnrollmentDbContext.Schema))
+            .AddOutboxInterceptor<EnrollmentDbContext>(sp));
 
         services.AddHostedService<EnrollmentDevelopmentMigrator>();
         services.AddScoped<SeatsWriter>();
-        services.AddScoped<EnrollmentEventPublisher>();
+
+        // Publishes EnrollmentCreated/Confirmed/Cancelled (outbox); consumes CourseCapacityChanged (inbox).
+        services.AddOutbox<EnrollmentDbContext, EnrollmentDomainEventMapper>();
+        services.AddInbox<EnrollmentDbContext>(typeof(EnrollmentModule).Assembly);
 
         services.AddValidation();
         services.AddHandlersFrom(typeof(EnrollmentModule).Assembly);
-        services.AddIntegrationEventHandlersFrom(typeof(EnrollmentModule).Assembly);
         return services;
     }
 

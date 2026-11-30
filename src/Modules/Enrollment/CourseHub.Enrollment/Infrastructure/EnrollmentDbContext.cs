@@ -1,9 +1,14 @@
 using CourseHub.Enrollment.Domain;
+using CourseHub.Shared.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace CourseHub.Enrollment.Infrastructure;
 
-/// <summary>The Enrollment module's own DbContext, in the "enrollment" schema.</summary>
+/// <summary>
+/// The Enrollment module's own DbContext, in the "enrollment" schema.
+/// Domain events of saved aggregates become outbox messages automatically (OutboxInterceptor);
+/// events from other modules arrive in its inbox (InboxMessages).
+/// </summary>
 internal sealed class EnrollmentDbContext(DbContextOptions<EnrollmentDbContext> options) : DbContext(options)
 {
     public const string Schema = "enrollment";
@@ -29,5 +34,6 @@ internal sealed class EnrollmentDbContext(DbContextOptions<EnrollmentDbContext> 
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EnrollmentDbContext).Assembly);
+        modelBuilder.AddOutboxAndInbox();
     }
 }
