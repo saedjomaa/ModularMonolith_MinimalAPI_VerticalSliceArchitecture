@@ -12,6 +12,18 @@ public sealed class ModuleBoundaryTests
         Modules.SolutionReferences(Modules.Shared).ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// Phase 4A: Billing is built on its own, without any other module.
+    /// Phase 4B removes this test when Billing starts using Courses and Enrollment contracts.
+    /// </summary>
+    [Fact]
+    public void Billing_IsStandalone_Phase4A()
+    {
+        Modules.SolutionReferences(Modules.Main["Billing"])
+            .Where(name => name.EndsWith(".Contracts", StringComparison.Ordinal) && name != "CourseHub.Billing.Contracts")
+            .ShouldBeEmpty("in Phase 4A Billing must not know any other module");
+    }
+
     [Fact]
     public void SharedInfrastructure_DependsOnlyOnShared()
     {

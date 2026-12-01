@@ -15,7 +15,8 @@ Arabic version: `../../Phases.txt`.
 | 2 | Courses | Done (2026-11-28) |
 | 3 | Enrollment | Done (2026-11-28) |
 | 3.5 | Reliable messaging (Outbox + Inbox) | Done (2026-11-29) |
-| 4 | Billing | Not started |
+| 4A | Billing on its own (no interaction) | Done (2026-11-30) |
+| 4B | Billing ↔ other modules (interaction) | Not started |
 | 5 | Notifications | Not started |
 | 6 | Tests and finishing | Not started |
 
@@ -228,20 +229,98 @@ InboxProcessor<B> (background) ─ reads unprocessed InboxMessages ─ runs B's 
 - Regressions pass: Phase 1 19/19, error shape 9/9, login 4/4, Phase 2 23/23, and Phase 3 26/26 (twice, including the 12-request race). The Phase 3 script now polls for the waitlist promotion after a capacity change.
 - Log note: EF Core logs the handled `PK_CourseSeats` conflicts from the race at Error level. They are expected and retried by `SeatsWriter`.
 
-## Phase 4 — Billing
+## Phase 4 — Billing (split in two, at the user's request)
 
-- `Invoice` (BIL-01, BIL-02), `Payment` (BIL-03, BIL-04), and `Refund` (BIL-05).
-- `FakePaymentGateway` with a configurable outcome (BIL-07).
-- `PaymentTimeoutWorker` for the 30-minute expiry.
-- Handle `EnrollmentCreated` by creating an invoice. Publish `PaymentSucceeded`, `PaymentFailed`, `PaymentExpired` and `RefundCompleted`.
-- Enrollment handles these events (BIL-06, and the open questions in `Requirements.md` §4).
+Phase 4 is split so that **all the code that connects Billing to other modules is added in one separate step (4B)**. Comparing 4A with 4B then shows exactly what "interaction between modules" adds, and nothing else.
+
+### Phase 4A — Billing on its own (no interaction)
+
+**Goal:** a complete Billing module that knows **no other module**. It doesn't reference any other Contracts, publishes no integration events and handles none.
+
+- `BillingDbContext` (schema `billing`) and its own migration.
+- `Invoice` aggregate, with its own rules inside:
+  - statuses: `Unpaid` → `Paid` → `Refunded`, or `Unpaid` → `Cancelled` / `Expired`
+  - BIL-02: the amount is set once at creation; no operation changes it
+  - `Pay`: success or failure (BIL-03), and every attempt is recorded
+  - `Expire`: an invoice still unpaid after 30 minutes expires (BIL-04)
+  - `Refund`: allowed within 14 days of payment only (BIL-05)
+- `FakePaymentGateway` (BIL-07): the request chooses success or failure (`simulateFailure`).
+- `PaymentTimeoutWorker` (a `BackgroundService`): every few seconds it expires overdue invoices. The timeout is configurable (`Billing:PaymentTimeout`, default 30 minutes).
+- Slices:
+  - `GET /billing/invoices/mine`
+  - `GET /billing/invoices/{id}`
+  - `POST /billing/invoices/{id}/pay`
+  - `POST /billing/invoices/{id}/refund`
+- **Temporary, development only:** `POST /billing/invoices` creates an invoice by hand (enrollment id, student id, amount), because nothing creates invoices yet. **It is removed in 4B**, where invoices come from enrollments.
 
 **Verify:**
-- A successful payment confirms the enrollment.
-- A failed payment does not confirm it.
-- Editing a paid invoice returns 409.
-- A refund after day 14 returns 409.
-- A payment pending for more than 30 minutes expires.
+- create an invoice by hand, then pay it: success, and a failure
+- paying twice, or paying someone else's invoice, is rejected
+- a refund within 14 days works; after 14 days it returns 409 (BIL-05, tested by moving `PaidAt` back in SQL)
+- with a short timeout setting, an unpaid invoice expires on its own (BIL-04)
+- an architecture test confirms that Billing references no other module's Contracts
+
+**Result:**
+- Domain:
+  - `Invoice` aggregate (`Domain/Invoice.cs`), with statuses `Unpaid`, `Paid`, `Failed`, `Expired`, `Cancelled` and `Refunded`
+  - no operation changes the amount (BIL-02), `EnsurePayable` and `RecordPayment` (BIL-03), `Expire` (BIL-04), `Refund` with a 14-day window (BIL-05)
+  - `PaymentAttempt` records every gateway call
+  - `rowversion` guards against pay, expire and refund happening at the same moment
+- Infrastructure:
+  - `BillingDbContext` (schema `billing`): tables `Invoices` (unique `EnrollmentId`) and `PaymentAttempts`
+  - `FakePaymentGateway` (BIL-07): `simulateFailure`, or `Billing:FakeGatewayDeclinesAll`
+  - `PaymentTimeoutWorker` (`BackgroundService`, BIL-04)
+  - `BillingOptions`: `PaymentTimeout` (30 min) and `ExpiryCheckInterval` (10 s)
+- Slices:
+  - `GET /billing/invoices/mine`
+  - `GET /billing/invoices/{id}` (with its attempts)
+  - `POST /billing/invoices/{id}/pay`: a declined payment returns 200 with `outcome: "Failed"`, because it is a normal result, not an error
+  - `POST /billing/invoices/{id}/refund`
+  - **temporary** `POST /billing/invoices` (Development only)
+- Billing has no outbox, no inbox and no other module's Contracts. The new architecture test `Billing_IsStandalone_Phase4A` checks this; 4B removes it.
+- Verified:
+  - build has 0 warnings; 24 architecture tests pass
+  - 18 of 18 Phase 4A checks pass, run with a 15-second payment window (2026-12-01, after the amount-change slice was removed at the user's request):
+    - create, duplicate enrollment 409, validation 400, a student can't create
+    - pay succeeds with a FAKE reference; paying twice 409; another student 404
+    - refund 204, refund twice 409, refund after 15 days (moved in SQL) 409
+    - a declined payment is recorded with the invoice amount; a failed invoice can't be paid
+    - the worker expires an unpaid invoice; paying after the due time is refused, and the invoice expires
+  - regressions pass: Phase 1 19, error shape 9, login 4, Phase 2 23, Phase 3 26, messaging 9
+- Known limitation (fake gateway): the gateway is charged before the invoice is saved. If that save fails on a concurrency conflict, a real gateway would have charged once without a record; a real gateway would use the idempotency key passed to `ChargeAsync`.
+
+### Phase 4B — Billing ↔ other modules (interaction)
+
+**Goal:** connect Billing to Courses and Enrollment. **Every change in this phase is an interaction point**, listed here so it can be found in the code:
+
+```
+Enrollment ──EnrollmentCreated──▶ Billing    create the invoice (price from ICoursesApi) (BIL-01, BIL-11)
+Enrollment ──EnrollmentCancelled▶ Billing    cancel the invoice if unpaid (BIL-10)
+Billing ──PaymentSucceeded──────▶ Enrollment confirm the enrollment (BIL-06)
+Billing ──PaymentFailed─────────▶ Enrollment cancel + give the seat to the waitlist (BIL-08)
+Billing ──PaymentExpired────────▶ Enrollment cancel + give the seat to the waitlist (BIL-08)
+Billing ──RefundCompleted───────▶ Enrollment cancel, the seat stays empty (BIL-09)
+Billing ──ICoursesApi (query)───▶ Courses    the course price for a new invoice
+```
+
+- **Billing publishes:** `Billing.Contracts/Events` (`PaymentSucceeded`, `PaymentFailed`, `PaymentExpired`, `RefundCompleted`), the `BillingDomainEventMapper`, and the outbox.
+- **Billing consumes:**
+  - `IntegrationEventHandlers/EnrollmentCreatedHandler` and `EnrollmentCancelledHandler`
+  - its inbox
+- **Billing queries:** `ICoursesApi`, for the price.
+- **Enrollment consumes:**
+  - `IntegrationEventHandlers/PaymentSucceededHandler`, `PaymentFailedHandler`, `PaymentExpiredHandler` and `RefundCompletedHandler`
+  - new `CourseSeats` methods for cancellations made by the system, and a "forfeited seats" counter so a refunded seat stays empty
+- **Removed:** the temporary `POST /billing/invoices` endpoint.
+
+**Verify (end to end):**
+- enroll → an invoice appears → pay → the enrollment is Confirmed
+- a failed payment → the enrollment is cancelled → the first waitlisted student gets the seat and their own invoice with a 30-minute deadline
+- an expired payment → the same as a failed payment
+- a refund → the enrollment is cancelled, the seat stays empty, and the waitlist doesn't move
+- a student cancels an unpaid enrollment → the invoice is cancelled
+- another instructor can't change the amount (403)
+- all earlier checks still pass
 
 ## Phase 5 — Notifications
 

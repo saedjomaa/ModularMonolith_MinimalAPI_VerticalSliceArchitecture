@@ -69,11 +69,16 @@ Each rule has an ID. Code comments and tests reference these IDs (e.g. `// ENR-0
 - **NTF-02** Every sent message is stored in a **message log** (recipient, subject, body, sent time, related enrollment).
 - **NTF-03** Sending uses a fake sender (no real email).
 
+### 3.6 Billing ↔ Enrollment decisions (confirmed by the user on 2026-11-30)
+
+- **BIL-08** When a payment **fails or expires** (BIL-03, BIL-04), the `Pending` enrollment is **cancelled**, and its seat goes to the first student on the waitlist (ENR-04).
+- **BIL-09** A **refund** (BIL-05) **cancels** the enrollment, **without** giving the seat to the waitlist. The seat **stays empty**: nobody takes it, neither the waitlist nor new enrollments. The course's usable capacity drops by one.
+- **BIL-10** When an enrollment is cancelled while its invoice is **unpaid**, the invoice is **cancelled** too.
+- **BIL-11** A student promoted from the waitlist gets the **same 30-minute** payment window (BIL-04).
+- **BIL-02 decision (2026-12-01):** there is **no** feature to change an invoice's amount. The amount is the course price when the invoice is created, and it never changes. So BIL-02 holds for every invoice, paid or not.
+
 ## 4. Open questions
 
 Decide these with the user before the phase that needs them:
 
-- What happens to a `Pending` enrollment when its payment fails or expires? Proposed: it is cancelled and the seat goes to the waitlist (ENR-04).
-- Does a refund cancel the enrollment? Proposed: yes.
-- Is there a time limit for a promoted waitlist student to pay? Proposed: the same 30-minute payment rule (BIL-04).
 - Currency: proposed single currency, `decimal(18,2)`.
