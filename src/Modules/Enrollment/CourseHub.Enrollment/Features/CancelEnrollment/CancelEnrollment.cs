@@ -40,7 +40,11 @@ internal static class CancelEnrollment
                 return EnrollmentErrors.AlreadyCancelled; // ENR-01
             }
 
-            var result = await writer.ExecuteAsync<bool>(enrollment.CourseId, seats =>
+            var result = await writer.ExecuteAsync<bool>(enrollment.CourseId, CancelSeat, cancellationToken);
+            return result.IsSuccess ? Result.Success() : result.Error;
+
+            // The change SeatsWriter applies (again on every retry).
+            Task<Result<bool>> CancelSeat(CourseSeats? seats)
             {
                 if (seats is null)
                 {
@@ -49,9 +53,7 @@ internal static class CancelEnrollment
 
                 var cancelled = seats.Cancel(enrollmentId, studentId, clock.GetUtcNow());
                 return Task.FromResult(cancelled.IsSuccess ? Result.Success(true) : Result.Failure<bool>(cancelled.Error));
-            }, cancellationToken);
-
-            return result.IsSuccess ? Result.Success() : result.Error;
+            }
         }
     }
 

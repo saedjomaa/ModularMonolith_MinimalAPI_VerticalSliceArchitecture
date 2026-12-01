@@ -108,13 +108,18 @@ internal sealed class CourseSeats : AggregateRoot<Guid>
         return Result.Success();
     }
 
-    /// <summary>Confirms a Pending enrollment (ENR-01). Called when its payment succeeds (BIL-06, Phase 4).</summary>
+    /// <summary>Confirms a Pending enrollment (ENR-01). Called when its payment succeeds (BIL-06, Phase 4B).</summary>
     public Result Confirm(Guid enrollmentId, DateTimeOffset now)
     {
         var enrollment = _enrollments.FirstOrDefault(e => e.Id == enrollmentId);
         if (enrollment is null)
         {
             return EnrollmentErrors.EnrollmentNotFound;
+        }
+
+        if (enrollment.Status == EnrollmentStatus.Confirmed)
+        {
+            return Result.Success(); // the same PaymentSucceeded handled twice
         }
 
         var confirmed = enrollment.Confirm(now);
@@ -126,6 +131,53 @@ internal sealed class CourseSeats : AggregateRoot<Guid>
         Touch(now);
         Raise(new EnrollmentConfirmedDomainEvent(enrollment.Id, CourseId, enrollment.StudentId));
         return Result.Success();
+    }
+
+    /*
+     Phase 4B — cancellations made by the system after a Billing event (not by the student).
+     Both are idempotent: an enrollment that is no longer active (not loaded) means "already done".
+     */
+
+    /// <summary>
+    /// The payment failed or expired (BIL-08): the Pending enrollment is cancelled and its seat
+    /// goes to the first student on the waitlist (ENR-04). Returns false when there was nothing to cancel.
+    /// </summary>
+    public bool CancelUnpaid(Guid enrollmentId, DateTimeOffset now)
+    {
+        var enrollment = _enrollments.FirstOrDefault(e => e.Id == enrollmentId && e.Status == EnrollmentStatus.Pending);
+        if (enrollment is null)
+        {
+            return false;
+        }
+
+        enrollment.Cancel(now);
+        SeatsTaken--;
+        Touch(now);
+        Raise(new EnrollmentCancelledDomainEvent(enrollment.Id, CourseId, enrollment.StudentId));
+
+        PromoteFromWaitlist(now); // ENR-04
+        return true;
+    }
+
+    /// <summary>
+    /// The payment was refunded (BIL-09): the (Confirmed) enrollment is cancelled and its seat goes to
+    /// the first student on the waitlist (ENR-04). Returns false when there was nothing to cancel.
+    /// </summary>
+    public bool CancelRefunded(Guid enrollmentId, DateTimeOffset now)
+    {
+        var enrollment = _enrollments.FirstOrDefault(e => e.Id == enrollmentId && e.IsActive);
+        if (enrollment is null)
+        {
+            return false;
+        }
+
+        enrollment.Cancel(now);
+        SeatsTaken--;
+        Touch(now);
+        Raise(new EnrollmentCancelledDomainEvent(enrollment.Id, CourseId, enrollment.StudentId));
+
+        PromoteFromWaitlist(now); // ENR-04
+        return true;
     }
 
     /// <summary>The student leaves the waitlist.</summary>

@@ -6,12 +6,12 @@ namespace CourseHub.Enrollment.Contracts.Events;
 
 /*
  Events the Enrollment module publishes for other modules:
- - EnrollmentCreated: a new Pending enrollment (directly, or after the student leaves the waitlist). Billing will listen to create an invoice.
+ - EnrollmentCreated: a new Pending enrollment (directly, or after the student leaves the waitlist). Billing creates an invoice.
  - EnrollmentConfirmed: the enrollment became Confirmed. Notifications will listen.
- - EnrollmentCancelled: the enrollment was cancelled.
+ - EnrollmentCancelled: the enrollment was cancelled. Billing cancels the invoice if it is unpaid.
  */
 
-/// <summary>A new Pending enrollment (direct, or promoted from the waitlist). Billing will create an invoice (BIL-01).</summary>
+/// <summary>A new Pending enrollment (direct, or promoted from the waitlist). Billing creates an invoice (BIL-01).</summary>
 public sealed record EnrollmentCreated(
     Guid EventId,
     DateTimeOffset OccurredAt,
@@ -28,7 +28,7 @@ public sealed record EnrollmentConfirmed(
     Guid CourseId,
     Guid StudentId) : IIntegrationEvent;
 
-/// <summary>An enrollment was Cancelled (ENR-01); its seat went to the waitlist (ENR-04).</summary>
+/// <summary>An enrollment was Cancelled (ENR-01). Billing cancels its invoice if unpaid (BIL-10).</summary>
 public sealed record EnrollmentCancelled(
     Guid EventId,
     DateTimeOffset OccurredAt,

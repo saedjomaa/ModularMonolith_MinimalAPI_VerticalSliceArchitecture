@@ -19,7 +19,11 @@ internal static class LeaveWaitlist
     {
         public async Task<Result> HandleAsync(Guid courseId, Guid studentId, CancellationToken cancellationToken)
         {
-            var result = await writer.ExecuteAsync<bool>(courseId, seats =>
+            var result = await writer.ExecuteAsync<bool>(courseId, LeaveSeatWaitlist, cancellationToken);
+            return result.IsSuccess ? Result.Success() : result.Error;
+
+            // The change SeatsWriter applies (again on every retry).
+            Task<Result<bool>> LeaveSeatWaitlist(CourseSeats? seats)
             {
                 if (seats is null)
                 {
@@ -28,9 +32,7 @@ internal static class LeaveWaitlist
 
                 var left = seats.LeaveWaitlist(studentId, clock.GetUtcNow());
                 return Task.FromResult(left.IsSuccess ? Result.Success(true) : Result.Failure<bool>(left.Error));
-            }, cancellationToken);
-
-            return result.IsSuccess ? Result.Success() : result.Error;
+            }
         }
     }
 

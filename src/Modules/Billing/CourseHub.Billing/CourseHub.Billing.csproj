@@ -11,6 +11,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Shared\CourseHub.Shared\CourseHub.Shared.csproj" />
     <ProjectReference Include="..\CourseHub.Billing.Contracts\CourseHub.Billing.Contracts.csproj" />
+    <!-- Phase 4B: the interaction with other modules (outbox/inbox, their Contracts only). -->
+    <ProjectReference Include="..\..\..\Shared\CourseHub.Shared.Infrastructure\CourseHub.Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Enrollment\CourseHub.Enrollment.Contracts\CourseHub.Enrollment.Contracts.csproj" />
+    <ProjectReference Include="..\..\Courses\CourseHub.Courses.Contracts\CourseHub.Courses.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

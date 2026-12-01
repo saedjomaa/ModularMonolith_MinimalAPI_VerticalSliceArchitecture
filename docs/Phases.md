@@ -16,7 +16,7 @@ Arabic version: `../../Phases.txt`.
 | 3 | Enrollment | Done (2026-11-28) |
 | 3.5 | Reliable messaging (Outbox + Inbox) | Done (2026-11-29) |
 | 4A | Billing on its own (no interaction) | Done (2026-11-30) |
-| 4B | Billing ↔ other modules (interaction) | Not started |
+| 4B | Billing ↔ other modules (interaction) | Done (2026-12-01) |
 | 5 | Notifications | Not started |
 | 6 | Tests and finishing | Not started |
 
@@ -299,7 +299,7 @@ Enrollment ──EnrollmentCancelled▶ Billing    cancel the invoice if unpaid 
 Billing ──PaymentSucceeded──────▶ Enrollment confirm the enrollment (BIL-06)
 Billing ──PaymentFailed─────────▶ Enrollment cancel + give the seat to the waitlist (BIL-08)
 Billing ──PaymentExpired────────▶ Enrollment cancel + give the seat to the waitlist (BIL-08)
-Billing ──RefundCompleted───────▶ Enrollment cancel, the seat stays empty (BIL-09)
+Billing ──RefundCompleted───────▶ Enrollment cancel + give the seat to the waitlist (BIL-09)
 Billing ──ICoursesApi (query)───▶ Courses    the course price for a new invoice
 ```
 
@@ -309,18 +309,62 @@ Billing ──ICoursesApi (query)───▶ Courses    the course price for a 
   - its inbox
 - **Billing queries:** `ICoursesApi`, for the price.
 - **Enrollment consumes:**
-  - `IntegrationEventHandlers/PaymentSucceededHandler`, `PaymentFailedHandler`, `PaymentExpiredHandler` and `RefundCompletedHandler`
-  - new `CourseSeats` methods for cancellations made by the system, and a "forfeited seats" counter so a refunded seat stays empty
+  - `IntegrationEventHandlers/PaymentSucceededHandler`, `PaymentFailedOrExpiredHandler` (one class for both events, same rule) and `RefundCompletedHandler`
+  - new `CourseSeats` methods for cancellations made by the system
 - **Removed:** the temporary `POST /billing/invoices` endpoint.
 
 **Verify (end to end):**
 - enroll → an invoice appears → pay → the enrollment is Confirmed
 - a failed payment → the enrollment is cancelled → the first waitlisted student gets the seat and their own invoice with a 30-minute deadline
 - an expired payment → the same as a failed payment
-- a refund → the enrollment is cancelled, the seat stays empty, and the waitlist doesn't move
+- a refund → the enrollment is cancelled, and the first waitlisted student gets the seat
 - a student cancels an unpaid enrollment → the invoice is cancelled
-- another instructor can't change the amount (403)
 - all earlier checks still pass
+
+**Result:**
+- Where each interaction lives in the code:
+
+  | Arrow | Sender side | Receiver side |
+  |---|---|---|
+  | EnrollmentCreated → Billing | (already published since Phase 3) | `Billing/IntegrationEventHandlers/EnrollmentCreatedHandler.cs` + `ICoursesApi` for the price |
+  | EnrollmentCancelled → Billing | (already published since Phase 3) | `Billing/IntegrationEventHandlers/EnrollmentCancelledHandler.cs` → `Invoice.CancelIfUnpaid` |
+  | PaymentSucceeded → Enrollment | `Invoice.RecordPayment` raises it | `Enrollment/IntegrationEventHandlers/PaymentSucceededHandler.cs` → `CourseSeats.Confirm` |
+  | PaymentFailed / PaymentExpired → Enrollment | `Invoice.RecordPayment` / `Invoice.Expire` | `PaymentFailedOrExpiredHandler.cs` → `CourseSeats.CancelUnpaid` (+ waitlist promotion) |
+  | RefundCompleted → Enrollment | `Invoice.Refund` | `RefundCompletedHandler.cs` → `CourseSeats.CancelRefunded` (+ waitlist promotion) |
+
+- Billing wiring:
+  - `Billing.Contracts/Events/BillingEvents.cs`
+  - `Domain/InvoiceDomainEvents.cs`
+  - `Infrastructure/BillingDomainEventMapper.cs`
+  - `BillingModule`: `AddOutboxInterceptor`, `AddOutbox`, `AddInbox`
+  - `BillingDbContext`: `AddOutboxAndInbox`
+  - migration `AddOutboxInbox`
+  - project references to Shared.Infrastructure, Enrollment.Contracts and Courses.Contracts
+- Enrollment:
+  - `CourseSeats.CancelUnpaid` (Pending only) and `CancelRefunded` (Pending or Confirmed); both promote the waitlist
+  - `Confirm` is idempotent
+  - no database change
+- Change on 2026-12-01 (user's decision): a refunded seat now goes to the waitlist. The first version kept it empty with a `ForfeitedSeats` counter; that counter and its migration were removed.
+- Removed:
+  - the temporary `POST /billing/invoices` slice
+  - the `Billing.DuplicateEnrollment` error
+  - the `Billing_IsStandalone_Phase4A` architecture test
+- Handlers are idempotent, because the inbox may run a message twice:
+  - an existing invoice is kept
+  - an already confirmed or cancelled enrollment is left as it is
+- `EnrollmentCancelledHandler` throws when the invoice doesn't exist yet, so the inbox retries it after `EnrollmentCreated`.
+- Verified:
+  - build has 0 warnings; 23 architecture tests pass (24 minus the removed 4A test)
+  - 28 of 28 Phase 4B end-to-end checks pass, run with a 15-second payment window:
+    - invoice at the course price
+    - pay → Confirmed
+    - declined → Cancelled, waitlisted student promoted with their own 15 s invoice
+    - expired → Cancelled, next waitlisted student promoted
+    - refund → Cancelled, the waitlisted student gets the seat and their own invoice
+    - student cancel → invoice Cancelled, paying it 409
+    - all outbox and inbox rows processed with no errors
+  - regressions pass: Phase 1 19, error shape 9, login 4, Phase 2 23, Phase 3 26 (including the 12-request race), messaging 9
+- Known limitation: if a student cancels a Pending enrollment and pays the invoice in the same second (before `EnrollmentCancelled` reaches Billing), the payment succeeds for a cancelled enrollment. `PaymentSucceededHandler` logs a warning; a real system would refund automatically.
 
 ## Phase 5 — Notifications
 

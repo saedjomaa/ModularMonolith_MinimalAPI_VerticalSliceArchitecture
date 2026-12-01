@@ -1,9 +1,14 @@
 using CourseHub.Billing.Domain;
+using CourseHub.Shared.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace CourseHub.Billing.Infrastructure;
 
-/// <summary>The Billing module's own DbContext, in the "billing" schema.</summary>
+/// <summary>
+/// The Billing module's own DbContext, in the "billing" schema.
+/// Phase 4B: invoice domain events become outbox messages on save (OutboxInterceptor);
+/// Enrollment events arrive in its inbox (InboxMessages).
+/// </summary>
 internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> options) : DbContext(options)
 {
     public const string Schema = "billing";
@@ -14,5 +19,6 @@ internal sealed class BillingDbContext(DbContextOptions<BillingDbContext> option
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BillingDbContext).Assembly);
+        modelBuilder.AddOutboxAndInbox(); // 4B
     }
 }

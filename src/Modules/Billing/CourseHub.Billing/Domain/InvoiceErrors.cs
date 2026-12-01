@@ -22,9 +22,6 @@ internal static class InvoiceErrors
     public static readonly Error NotOverdue =
         Error.Conflict("Billing.NotOverdue", "The invoice is not overdue.");
 
-    public static readonly Error DuplicateEnrollment =
-        Error.Conflict("Billing.DuplicateEnrollment", "An invoice already exists for this enrollment.");
-
     public static readonly Error ConcurrencyConflict =
         Error.Conflict("Billing.ConcurrencyConflict", "The invoice was changed by another request. Reload it and try again.");
 

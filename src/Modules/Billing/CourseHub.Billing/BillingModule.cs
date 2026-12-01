@@ -2,6 +2,7 @@ using CourseHub.Billing.Infrastructure;
 using CourseHub.Billing.Infrastructure.Payments;
 using CourseHub.Shared;
 using CourseHub.Shared.Endpoints;
+using CourseHub.Shared.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -13,9 +14,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CourseHub.Billing;
 
 /*
- Phase 4A: Billing on its own. It references no other module's Contracts,
- publishes no integration events (no outbox) and handles none (no inbox).
- Phase 4B adds the interaction: AddOutbox / AddInbox, ICoursesApi, and the event handlers.
+ Phase 4B: Billing talks to other modules.
+ - Publishes PaymentSucceeded / PaymentFailed / PaymentExpired / RefundCompleted (outbox).
+ - Consumes EnrollmentCreated / EnrollmentCancelled (inbox, IntegrationEventHandlers folder).
+ - Asks Courses for the course price through ICoursesApi (registered by the Courses module).
  */
 public static class BillingModule
 {
@@ -24,15 +26,21 @@ public static class BillingModule
         var connectionString = configuration.GetConnectionString("CourseHub")
             ?? throw new InvalidOperationException("Connection string 'CourseHub' is not configured.");
 
-        services.AddDbContext<BillingDbContext>(options => options.UseSqlServer(
-            connectionString,
-            sql => sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, BillingDbContext.Schema)));
+        services.AddDbContext<BillingDbContext>((sp, options) => options
+            .UseSqlServer(
+                connectionString,
+                sql => sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, BillingDbContext.Schema))
+            .AddOutboxInterceptor<BillingDbContext>(sp)); // 4B
 
         services.AddOptions<BillingOptions>().BindConfiguration(BillingOptions.SectionName);
         services.AddSingleton<IPaymentGateway, FakePaymentGateway>();
 
         services.AddHostedService<BillingDevelopmentMigrator>();
         services.AddHostedService<PaymentTimeoutWorker>();
+
+        // 4B: the interaction with other modules.
+        services.AddOutbox<BillingDbContext, BillingDomainEventMapper>();
+        services.AddInbox<BillingDbContext>(typeof(BillingModule).Assembly);
 
         services.AddValidation();
         services.AddHandlersFrom(typeof(BillingModule).Assembly);

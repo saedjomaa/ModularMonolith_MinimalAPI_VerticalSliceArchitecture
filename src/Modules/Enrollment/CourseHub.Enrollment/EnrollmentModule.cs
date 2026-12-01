@@ -28,7 +28,8 @@ public static class EnrollmentModule
         services.AddHostedService<EnrollmentDevelopmentMigrator>();
         services.AddScoped<SeatsWriter>();
 
-        // Publishes EnrollmentCreated/Confirmed/Cancelled (outbox); consumes CourseCapacityChanged (inbox).
+        // Publishes EnrollmentCreated/Confirmed/Cancelled (outbox).
+        // Consumes CourseCapacityChanged and, from Phase 4B, PaymentSucceeded/Failed/Expired and RefundCompleted (inbox).
         services.AddOutbox<EnrollmentDbContext, EnrollmentDomainEventMapper>();
         services.AddInbox<EnrollmentDbContext>(typeof(EnrollmentModule).Assembly);
 

@@ -10,7 +10,9 @@ namespace CourseHub.Billing.Domain;
  - BIL-03: a payment attempt succeeds or fails; every attempt is recorded.
  - BIL-04: an invoice still unpaid at its due time (created + payment window) expires.
  - BIL-05: a paid invoice can be refunded within 14 days of payment only.
- Phase 4A: the invoice knows no other module. EnrollmentId, CourseId and StudentId are plain ids.
+ - BIL-10: an unpaid invoice is cancelled when its enrollment is cancelled.
+ EnrollmentId, CourseId and StudentId are plain ids from other modules (no foreign keys).
+ Phase 4B: every status change raises a domain event (Payment*, RefundCompleted); the outbox sends it to Enrollment.
  */
 /// <summary>What a student owes for one enrollment, and its payment history. Owns BIL-02 … BIL-05.</summary>
 internal sealed class Invoice : AggregateRoot<Guid>
@@ -112,11 +114,13 @@ internal sealed class Invoice : AggregateRoot<Guid>
         {
             Status = InvoiceStatus.Paid;
             PaidAt = now;
+            Raise(new PaymentSucceededDomainEvent(Id, EnrollmentId, CourseId, StudentId, Amount)); // 4B → BIL-06
         }
         else
         {
             Status = InvoiceStatus.Failed;
             ClosedAt = now;
+            Raise(new PaymentFailedDomainEvent(Id, EnrollmentId, CourseId, StudentId, outcome.FailureReason)); // 4B → BIL-08
         }
 
         return Result.Success();
@@ -132,7 +136,25 @@ internal sealed class Invoice : AggregateRoot<Guid>
 
         Status = InvoiceStatus.Expired;
         ClosedAt = now;
+        Raise(new PaymentExpiredDomainEvent(Id, EnrollmentId, CourseId, StudentId)); // 4B → BIL-08
         return Result.Success();
+    }
+
+    /// <summary>
+    /// The enrollment was cancelled while the invoice is still unpaid, so nobody should pay it any more (BIL-10).
+    /// Returns false when there was nothing to cancel (already paid, failed, expired or cancelled).
+    /// Raises no event: the enrollment is already cancelled.
+    /// </summary>
+    public bool CancelIfUnpaid(DateTimeOffset now)
+    {
+        if (Status != InvoiceStatus.Unpaid)
+        {
+            return false;
+        }
+
+        Status = InvoiceStatus.Cancelled;
+        ClosedAt = now;
+        return true;
     }
 
     // BIL-05
@@ -150,6 +172,7 @@ internal sealed class Invoice : AggregateRoot<Guid>
 
         Status = InvoiceStatus.Refunded;
         RefundedAt = now;
+        Raise(new RefundCompletedDomainEvent(Id, EnrollmentId, CourseId, StudentId, Amount)); // 4B → BIL-09
         return Result.Success();
     }
 

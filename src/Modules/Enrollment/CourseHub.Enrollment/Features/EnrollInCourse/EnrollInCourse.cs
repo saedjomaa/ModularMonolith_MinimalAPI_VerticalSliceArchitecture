@@ -27,8 +27,12 @@ internal static class EnrollInCourse
 
     internal sealed class Handler(SeatsWriter writer, ICoursesApi coursesApi, EnrollmentDbContext db, TimeProvider clock) : IHandler
     {
-        public Task<Result<Response>> HandleAsync(Guid studentId, Request request, CancellationToken cancellationToken) =>
-            writer.ExecuteAsync<Response>(request.CourseId, async seats =>
+        public Task<Result<Response>> HandleAsync(Guid studentId, Request request, CancellationToken cancellationToken)
+        {
+            return writer.ExecuteAsync<Response>(request.CourseId, EnrollStudent, cancellationToken);
+
+            // The change SeatsWriter applies (again on every retry).
+            async Task<Result<Response>> EnrollStudent(CourseSeats? seats)
             {
                 var now = clock.GetUtcNow();
 
@@ -60,7 +64,8 @@ internal static class EnrollInCourse
                 return outcome.IsWaitlisted
                     ? new Response("Waitlisted", seats.CourseId, null, null, outcome.WaitlistPosition)
                     : new Response("Enrolled", seats.CourseId, outcome.Enrollment!.Id, outcome.Enrollment.Status.ToString(), null);
-            }, cancellationToken);
+            }
+        }
     }
 
     internal sealed class Endpoint : IEndpoint

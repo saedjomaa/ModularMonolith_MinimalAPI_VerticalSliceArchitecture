@@ -106,14 +106,16 @@ OutboxProcessor<TContext> (background, ~1 s)
 Main event flow:
 
 ```
-Enrollment: EnrollmentCreated      ──▶ Billing: create invoice
+Courses:    CourseCapacityChanged  ──▶ Enrollment: sync seats + promote waitlist
+Enrollment: EnrollmentCreated      ──▶ Billing: create invoice (price from ICoursesApi)
+Enrollment: EnrollmentCancelled    ──▶ Billing: cancel the invoice if unpaid
 Billing:    PaymentSucceeded       ──▶ Enrollment: confirm enrollment
 Billing:    PaymentFailed/Expired  ──▶ Enrollment: cancel + promote waitlist
-Enrollment: EnrollmentConfirmed    ──▶ Notifications: send + log message
 Billing:    RefundCompleted        ──▶ Enrollment: cancel + promote waitlist
+Enrollment: EnrollmentConfirmed    ──▶ Notifications: send + log message   (Phase 5)
 ```
 
-Already flowing: `Courses: CourseCapacityChanged ──▶ Enrollment: sync seats + promote waitlist`.
+Everything above is flowing except Notifications (Phase 5).
 
 ## 5. Data
 

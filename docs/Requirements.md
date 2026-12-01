@@ -72,7 +72,7 @@ Each rule has an ID. Code comments and tests reference these IDs (e.g. `// ENR-0
 ### 3.6 Billing ↔ Enrollment decisions (confirmed by the user on 2026-11-30)
 
 - **BIL-08** When a payment **fails or expires** (BIL-03, BIL-04), the `Pending` enrollment is **cancelled**, and its seat goes to the first student on the waitlist (ENR-04).
-- **BIL-09** A **refund** (BIL-05) **cancels** the enrollment, **without** giving the seat to the waitlist. The seat **stays empty**: nobody takes it, neither the waitlist nor new enrollments. The course's usable capacity drops by one.
+- **BIL-09** A **refund** (BIL-05) **cancels** the enrollment, and its seat goes to the first student on the waitlist (ENR-04), like any other cancellation. *(Changed 2026-12-01: the earlier "the seat stays empty" rule was dropped.)*
 - **BIL-10** When an enrollment is cancelled while its invoice is **unpaid**, the invoice is **cancelled** too.
 - **BIL-11** A student promoted from the waitlist gets the **same 30-minute** payment window (BIL-04).
 - **BIL-02 decision (2026-12-01):** there is **no** feature to change an invoice's amount. The amount is the course price when the invoice is created, and it never changes. So BIL-02 holds for every invoice, paid or not.
