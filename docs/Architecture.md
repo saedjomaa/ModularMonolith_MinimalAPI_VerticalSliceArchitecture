@@ -98,7 +98,7 @@ OutboxProcessor<TContext> (background, ~1 s)
 - Registration per module:
   - `AddOutbox<TContext, TMapper>()` + `.AddOutboxInterceptor<TContext>(sp)` on the DbContext
   - `AddInbox<TContext>(assembly)` for consumers
-  - `modelBuilder.AddOutboxAndInbox()`
+  - `modelBuilder.AddOutboxAndInbox()`, or `modelBuilder.AddInbox()` for a module that only consumes (Notifications)
   - an architecture test checks that every DbContext with an outbox has the interceptor
 - Messages that are still failing after the max attempts stay in the table (`ProcessedAt IS NULL AND Attempts >= MaxAttempts`) for manual inspection.
 - Single-instance assumption: processors don't lock rows across multiple API instances.
@@ -112,10 +112,11 @@ Enrollment: EnrollmentCancelled    ──▶ Billing: cancel the invoice if unpa
 Billing:    PaymentSucceeded       ──▶ Enrollment: confirm enrollment
 Billing:    PaymentFailed/Expired  ──▶ Enrollment: cancel + promote waitlist
 Billing:    RefundCompleted        ──▶ Enrollment: cancel + promote waitlist
-Enrollment: EnrollmentConfirmed    ──▶ Notifications: send + log message   (Phase 5)
+Enrollment: EnrollmentConfirmed    ──▶ Notifications: send + log message (email from IUsersApi, title from ICoursesApi)
+Enrollment: EnrollmentCancelled    ──▶ Notifications: send + log a message that explains the Reason (StudentCancelled, PaymentFailed, PaymentExpired, Refunded)
 ```
 
-Everything above is flowing except Notifications (Phase 5).
+Everything above is flowing (Phase 5 completed the last arrow).
 
 ## 5. Data
 

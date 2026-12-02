@@ -102,7 +102,7 @@ internal sealed class CourseSeats : AggregateRoot<Guid>
 
         SeatsTaken--;
         Touch(now);
-        Raise(new EnrollmentCancelledDomainEvent(enrollment.Id, CourseId, enrollment.StudentId));
+        Raise(new EnrollmentCancelledDomainEvent(enrollment.Id, CourseId, enrollment.StudentId, CancellationReason.StudentCancelled));
 
         PromoteFromWaitlist(now); // ENR-04
         return Result.Success();
@@ -142,8 +142,14 @@ internal sealed class CourseSeats : AggregateRoot<Guid>
     /// The payment failed or expired (BIL-08): the Pending enrollment is cancelled and its seat
     /// goes to the first student on the waitlist (ENR-04). Returns false when there was nothing to cancel.
     /// </summary>
-    public bool CancelUnpaid(Guid enrollmentId, DateTimeOffset now)
+    /// <param name="reason"><see cref="CancellationReason.PaymentFailed"/> or <see cref="CancellationReason.PaymentExpired"/>.</param>
+    public bool CancelUnpaid(Guid enrollmentId, CancellationReason reason, DateTimeOffset now)
     {
+        if (reason is not (CancellationReason.PaymentFailed or CancellationReason.PaymentExpired))
+        {
+            throw new ArgumentOutOfRangeException(nameof(reason), reason, "An unpaid enrollment is cancelled only for a failed or expired payment.");
+        }
+
         var enrollment = _enrollments.FirstOrDefault(e => e.Id == enrollmentId && e.Status == EnrollmentStatus.Pending);
         if (enrollment is null)
         {
@@ -153,7 +159,7 @@ internal sealed class CourseSeats : AggregateRoot<Guid>
         enrollment.Cancel(now);
         SeatsTaken--;
         Touch(now);
-        Raise(new EnrollmentCancelledDomainEvent(enrollment.Id, CourseId, enrollment.StudentId));
+        Raise(new EnrollmentCancelledDomainEvent(enrollment.Id, CourseId, enrollment.StudentId, reason));
 
         PromoteFromWaitlist(now); // ENR-04
         return true;
@@ -174,7 +180,7 @@ internal sealed class CourseSeats : AggregateRoot<Guid>
         enrollment.Cancel(now);
         SeatsTaken--;
         Touch(now);
-        Raise(new EnrollmentCancelledDomainEvent(enrollment.Id, CourseId, enrollment.StudentId));
+        Raise(new EnrollmentCancelledDomainEvent(enrollment.Id, CourseId, enrollment.StudentId, CancellationReason.Refunded));
 
         PromoteFromWaitlist(now); // ENR-04
         return true;

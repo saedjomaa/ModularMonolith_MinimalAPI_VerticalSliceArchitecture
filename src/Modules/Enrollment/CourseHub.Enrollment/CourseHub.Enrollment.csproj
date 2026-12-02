@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -16,6 +16,11 @@
     <ProjectReference Include="..\..\Users\CourseHub.Users.Contracts\CourseHub.Users.Contracts.csproj" />
     <!-- Phase 4B: Enrollment consumes Billing's events. -->
     <ProjectReference Include="..\..\Billing\CourseHub.Billing.Contracts\CourseHub.Billing.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Domain unit tests only (tests/CourseHub.UnitTests). -->
+    <InternalsVisibleTo Include="CourseHub.UnitTests" />
   </ItemGroup>
 
 </Project>

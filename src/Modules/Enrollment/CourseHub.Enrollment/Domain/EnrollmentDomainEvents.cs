@@ -7,4 +7,4 @@ internal sealed record EnrollmentCreatedDomainEvent(Guid EnrollmentId, Guid Cour
 
 internal sealed record EnrollmentConfirmedDomainEvent(Guid EnrollmentId, Guid CourseId, Guid StudentId) : IDomainEvent;
 
-internal sealed record EnrollmentCancelledDomainEvent(Guid EnrollmentId, Guid CourseId, Guid StudentId) : IDomainEvent;
+internal sealed record EnrollmentCancelledDomainEvent(Guid EnrollmentId, Guid CourseId, Guid StudentId, CancellationReason Reason) : IDomainEvent;

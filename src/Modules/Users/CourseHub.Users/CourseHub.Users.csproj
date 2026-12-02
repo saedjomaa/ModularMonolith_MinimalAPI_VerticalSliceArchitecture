@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -12,6 +12,11 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Shared\CourseHub.Shared\CourseHub.Shared.csproj" />
     <ProjectReference Include="..\CourseHub.Users.Contracts\CourseHub.Users.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Domain unit tests only (tests/CourseHub.UnitTests). -->
+    <InternalsVisibleTo Include="CourseHub.UnitTests" />
   </ItemGroup>
 
 </Project>

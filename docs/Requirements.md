@@ -68,6 +68,10 @@ Each rule has an ID. Code comments and tests reference these IDs (e.g. `// ENR-0
 - **NTF-01** When an enrollment becomes `Confirmed`, a message is sent to the student.
 - **NTF-02** Every sent message is stored in a **message log** (recipient, subject, body, sent time, related enrollment).
 - **NTF-03** Sending uses a fake sender (no real email).
+- **NTF-04** When an enrollment is **cancelled**, a message is sent to the student, saying why. *(Added 2026-12-02.)*
+  - The student cancelled → "cancelled successfully".
+  - A refund → **one** message: "your refund is complete" (no second message for the cancellation itself).
+  - The payment was declined or expired (BIL-08) → "cancelled because the payment was declined / the time to pay ran out".
 
 ### 3.6 Billing ↔ Enrollment decisions (confirmed by the user on 2026-11-30)
 

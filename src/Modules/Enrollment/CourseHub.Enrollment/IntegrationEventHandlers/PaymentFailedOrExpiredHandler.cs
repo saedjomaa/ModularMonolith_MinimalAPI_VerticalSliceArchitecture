@@ -19,12 +19,13 @@ internal sealed class PaymentFailedOrExpiredHandler(SeatsWriter writer, TimeProv
     : IIntegrationEventHandler<PaymentFailed>, IIntegrationEventHandler<PaymentExpired>
 {
     public Task HandleAsync(PaymentFailed integrationEvent, CancellationToken cancellationToken) =>
-        CancelAsync(integrationEvent.CourseId, integrationEvent.EnrollmentId, cancellationToken);
+        CancelAsync(integrationEvent.CourseId, integrationEvent.EnrollmentId, CancellationReason.PaymentFailed, cancellationToken);
 
     public Task HandleAsync(PaymentExpired integrationEvent, CancellationToken cancellationToken) =>
-        CancelAsync(integrationEvent.CourseId, integrationEvent.EnrollmentId, cancellationToken);
+        CancelAsync(integrationEvent.CourseId, integrationEvent.EnrollmentId, CancellationReason.PaymentExpired, cancellationToken);
 
-    private async Task CancelAsync(Guid courseId, Guid enrollmentId, CancellationToken cancellationToken)
+    // The reason travels on EnrollmentCancelled, so Notifications can tell the student why (NTF-04).
+    private async Task CancelAsync(Guid courseId, Guid enrollmentId, CancellationReason reason, CancellationToken cancellationToken)
     {
         var result = await writer.ExecuteAsync<bool>(courseId, CancelUnpaidEnrollment, cancellationToken);
         if (result.IsFailure)
@@ -36,7 +37,7 @@ internal sealed class PaymentFailedOrExpiredHandler(SeatsWriter writer, TimeProv
         Task<Result<bool>> CancelUnpaidEnrollment(CourseSeats? seats)
         {
             // false = already cancelled (e.g. the same event handled twice): nothing to do.
-            var cancelled = seats?.CancelUnpaid(enrollmentId, clock.GetUtcNow()) ?? false;
+            var cancelled = seats?.CancelUnpaid(enrollmentId, reason, clock.GetUtcNow()) ?? false;
             return Task.FromResult(Result.Success(cancelled));
         }
     }

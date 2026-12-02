@@ -72,6 +72,14 @@ public static class MessagingModelBuilderExtensions
             builder.HasIndex(m => new { m.ProcessedAt, m.OccurredAt });
         });
 
+        return modelBuilder.AddInbox();
+    }
+
+    /// <summary>
+    /// Adds only the InboxMessages table: for a module that consumes events but publishes none (e.g. Notifications).
+    /// </summary>
+    public static ModelBuilder AddInbox(this ModelBuilder modelBuilder)
+    {
         modelBuilder.Entity<InboxMessage>(builder =>
         {
             builder.ToTable("InboxMessages");

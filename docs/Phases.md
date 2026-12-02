@@ -17,8 +17,8 @@ Arabic version: `../../Phases.txt`.
 | 3.5 | Reliable messaging (Outbox + Inbox) | Done (2026-11-29) |
 | 4A | Billing on its own (no interaction) | Done (2026-11-30) |
 | 4B | Billing ↔ other modules (interaction) | Done (2026-12-01) |
-| 5 | Notifications | Not started |
-| 6 | Tests and finishing | Not started |
+| 5 | Notifications | Done (2026-12-02) |
+| 6 | Tests and finishing | Done (2026-12-02) |
 
 ## Phase 0 — Skeleton
 
@@ -373,6 +373,33 @@ Billing ──ICoursesApi (query)───▶ Courses    the course price for a 
 
 **Verify:** a confirmed enrollment produces a log entry.
 
+**Result:**
+- Module `CourseHub.Notifications` (schema `notifications`):
+  - `Domain/SentMessage`: one row of the message log, with recipient id and email, subject, body, sent time and enrollment id (NTF-02). `EnrollmentId` is unique, so there is one message per enrollment.
+  - `Infrastructure/NotificationsDbContext`: tables `MessageLog` and `InboxMessages`, with **no outbox**, because the module publishes nothing.
+    - New helper `modelBuilder.AddInbox()` in Shared.Infrastructure.
+    - `AddOutboxAndInbox()` now calls it.
+  - `Infrastructure/Sending/FakeMessageSender` (NTF-03): writes the message to the application log only.
+  - migration `InitialNotifications`, and `NotificationsDevelopmentMigrator`
+- Interaction:
+  - `IntegrationEventHandlers/EnrollmentConfirmedHandler` receives `EnrollmentConfirmed` through the inbox (NTF-01).
+  - It asks `IUsersApi` for the email and name, and `ICoursesApi` for the course title.
+  - It sends the message, then logs it.
+  - It is idempotent: an already logged enrollment is skipped.
+- Slice: `GET /notifications/mine`, for any signed-in user, newest first.
+- Verified:
+  - build has 0 warnings; 23 architecture tests pass
+  - 11 of 11 Phase 5 checks pass:
+    - no message while Pending
+    - pay → Confirmed → exactly one message, with the course title, the student's email and the enrollment id
+    - a declined payment sends no message
+    - another student sees nothing; no token → 401
+    - the same inbox message processed again still leaves one logged message
+    - the notifications schema has no outbox table, and its inbox is fully processed
+  - regressions pass: Phase 1 19, error shape 9, login 4, Phase 2 23, Phase 3 26, messaging 9, Phase 4B 28
+- Known limitation: the message is sent before it is logged. If saving the log fails, the inbox retries and the student may get the message twice. With the fake sender this only means a duplicate log line.
+- Enrollments confirmed before Phase 5 get no message: their `EnrollmentConfirmed` was delivered when no module subscribed to it.
+
 ## Phase 6 — Tests and finishing
 
 - Domain unit tests for every rule ID.
@@ -380,3 +407,64 @@ Billing ──ICoursesApi (query)───▶ Courses    the course price for a 
 - A README with how to run the project.
 
 **Verify:** `dotnet test` is all green, and the `.http` scenario passes end to end.
+
+**Result:**
+- `tests/CourseHub.UnitTests`: 77 domain unit tests (xUnit + Shouldly). Each module has `InternalsVisibleTo("CourseHub.UnitTests")` so the tests can reach the internal domain; nothing became public.
+  - Users: `ApplicationUserTests`
+  - Courses: `CourseTests`
+  - Enrollment: `CourseSeatsTests`
+  - Billing: `InvoiceTests`, `BillingInfrastructureTests` (fake gateway and event mapper)
+  - Notifications: `SentMessageTests`
+- `src/Bootstrapper/CourseHub.Api/CourseHub.Api.http`: the full scenario in 15 steps, from instructor login through publish, enroll, invoice, pay, Confirmed and message, to refund.
+- `README.md`: what the project is, how to run it, the scenario, the tests.
+- `tests/api-checks`: the API check scripts from every phase, moved into the repository:
+  - `phase4a-check` is left out, because it used the temporary 4A endpoint.
+  - `Run-ApiChecks.ps1` builds, starts the API (twice: normal, then with a 15-second payment window for Billing), runs them all and stops the API.
+  - Result: 9 scripts, 144 checks, all passed.
+- Rule coverage. Some rules live in handlers, Identity or the interaction between modules, not in a domain class. Those are covered by the API check scripts, not by unit tests:
+
+  | Rules | Domain unit tests | API checks |
+  |---|---|---|
+  | USR-02, USR-05 | ✔ | ✔ |
+  | USR-01, USR-03, USR-04, USR-06 | USR-01 (password errors) | ✔ |
+  | CRS-01 … CRS-08 | ✔ | ✔ |
+  | CRS-09 | | ✔ |
+  | ENR-01 … ENR-05 | ✔ (ENR-02 sequentially) | ✔ (ENR-02 with 12 parallel requests) |
+  | ENR-06, ENR-07 | | ✔ |
+  | BIL-01 … BIL-11 | ✔ (domain side, plus events and mapper) | ✔ (end to end between modules) |
+  | NTF-02, NTF-03 | ✔ | ✔ |
+  | NTF-01 | | ✔ |
+
+- Verified:
+  - `dotnet build` has 0 warnings; `dotnet test` passes 100 tests (77 unit + 23 architecture)
+  - the `.http` file was run as written (a small runner reads it, resolves its variables and response references, and sends the requests in order): 15 of 15 steps passed
+
+## Change after Phase 6 — cancellation messages (NTF-04, 2026-12-02)
+
+The user's decisions:
+- every cancellation sends a message, with its reason
+- a refund sends **one** message
+- a failed or expired payment also sends a message
+
+What changed:
+- Enrollment:
+  - new `Domain/CancellationReason`: `StudentCancelled`, `PaymentFailed`, `PaymentExpired`, `Refunded`
+  - `EnrollmentCancelledDomainEvent` carries it
+  - `CourseSeats.CancelUnpaid` takes the reason (failed or expired)
+- Contract: `EnrollmentCancelled` has a new `Reason` (string), and `CancellationReasons` lists its values.
+  - Events written before this change have no reason, so `Reason` is null. Notifications treats null as a plain cancellation.
+- Notifications:
+  - `SentMessage.Kind` (`EnrollmentConfirmed` / `EnrollmentCancelled`)
+  - unique index on (`EnrollmentId`, `Kind`)
+  - migration `AddMessageKind`: old rows get `EnrollmentConfirmed`
+- Notifications handlers:
+  - new `IntegrationEventHandlers/EnrollmentCancelledHandler`, which writes the text for each reason
+  - `Infrastructure/Sending/StudentMessenger` holds what both handlers share: the idempotency check, the recipient lookup, and send + log
+- `GET /notifications/mine` returns `kind`.
+- The `.http` scenario has a 16th step: 2 messages after the refund.
+- Verified:
+  - 82 unit + 23 architecture tests pass
+  - every API check script passes, among them:
+    - `phase5-notifications`: 14 checks, covering student cancel, refund and declined payment messages
+    - `phase4-billing`: 29 checks, including the "time to pay ran out" message
+    - `phase6-http-scenario`: 16 steps

@@ -1,12 +1,26 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\Shared\CourseHub.Shared\CourseHub.Shared.csproj" />
+    <ProjectReference Include="..\..\..\Shared\CourseHub.Shared.Infrastructure\CourseHub.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\CourseHub.Notifications.Contracts\CourseHub.Notifications.Contracts.csproj" />
+    <!-- Consumes EnrollmentConfirmed; asks Users for the email and Courses for the title. -->
+    <ProjectReference Include="..\..\Enrollment\CourseHub.Enrollment.Contracts\CourseHub.Enrollment.Contracts.csproj" />
+    <ProjectReference Include="..\..\Users\CourseHub.Users.Contracts\CourseHub.Users.Contracts.csproj" />
+    <ProjectReference Include="..\..\Courses\CourseHub.Courses.Contracts\CourseHub.Courses.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Domain unit tests only (tests/CourseHub.UnitTests). -->
+    <InternalsVisibleTo Include="CourseHub.UnitTests" />
   </ItemGroup>
 
 </Project>

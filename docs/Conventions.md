@@ -110,4 +110,6 @@ internal static class PublishCourse
 ## Tests
 
 - Test names follow `Method_State_Expected`, and each references the rule ID (`Publish_WithoutPrice_Fails // CRS-03`).
-- Every rule in `docs/Requirements.md` has at least one domain unit test.
+- Every rule that lives in a domain class has at least one domain unit test (`tests/CourseHub.UnitTests`).
+- Rules that live in handlers, Identity or between modules are checked against the running API by the scripts in `tests/api-checks` (`Run-ApiChecks.ps1` runs them all). `docs/Phases.md` (Phase 6) lists which rule is covered where.
+- Domain types stay `internal`; each module grants `InternalsVisibleTo("CourseHub.UnitTests")` to the unit test project only.

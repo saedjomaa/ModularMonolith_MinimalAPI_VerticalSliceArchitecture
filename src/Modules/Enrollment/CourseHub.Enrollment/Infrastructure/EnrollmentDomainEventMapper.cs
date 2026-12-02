@@ -18,7 +18,7 @@ internal sealed class EnrollmentDomainEventMapper : IDomainEventMapper<Enrollmen
     {
         EnrollmentCreatedDomainEvent e => new EnrollmentCreated(eventId, occurredAt, e.EnrollmentId, e.CourseId, e.StudentId, e.PromotedFromWaitlist),
         EnrollmentConfirmedDomainEvent e => new EnrollmentConfirmed(eventId, occurredAt, e.EnrollmentId, e.CourseId, e.StudentId),
-        EnrollmentCancelledDomainEvent e => new EnrollmentCancelled(eventId, occurredAt, e.EnrollmentId, e.CourseId, e.StudentId),
+        EnrollmentCancelledDomainEvent e => new EnrollmentCancelled(eventId, occurredAt, e.EnrollmentId, e.CourseId, e.StudentId, e.Reason.ToString()),
         _ => null
     };
 }
