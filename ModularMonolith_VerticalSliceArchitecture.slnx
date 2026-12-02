@@ -9,6 +9,7 @@
     <File Path="docs/Conventions.md" />
     <File Path="docs/Phases.md" />
     <File Path="docs/Requirements.md" />
+        <File Path="docs/TestPlan.ar.md" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Bootstrapper/">
