@@ -1,5 +1,19 @@
 # خطة تجربة يدوية — CourseHub
 
+## لمتابعة الجداول
+
+DECLARE @sql nvarchar(max) = N'';
+SELECT @sql += N'SELECT ''' + s.name + N'.' + t.name + N''' AS [Table], * FROM '
+             + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
+FROM sys.tables t
+JOIN sys.schemas s ON s.schema_id = t.schema_id
+WHERE t.is_ms_shipped = 0 AND t.name <> '__EFMigrationsHistory'
+ORDER BY s.name, t.name;
+
+PRINT @sql;               
+EXEC sp_executesql @sql; 
+
+
 ## قبل البدء
 
 - شغّل الـ API:

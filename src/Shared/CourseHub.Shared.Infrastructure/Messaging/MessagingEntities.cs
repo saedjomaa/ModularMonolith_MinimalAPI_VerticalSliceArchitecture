@@ -58,8 +58,21 @@ public static class MessagingModelBuilderExtensions
 {
     public const int ErrorMaxLength = 2000;
 
+    /*
+     Each module adds only the tables it uses, matching its service registration:
+     - publishes and consumes (Enrollment, Billing): AddOutboxAndInbox()
+     - publishes only (Courses):                     AddOutbox()
+     - consumes only (Notifications):                AddInbox()
+     */
+
     /// <summary>Adds the OutboxMessages and InboxMessages tables to the module's (default) schema.</summary>
-    public static ModelBuilder AddOutboxAndInbox(this ModelBuilder modelBuilder)
+    public static ModelBuilder AddOutboxAndInbox(this ModelBuilder modelBuilder) =>
+        modelBuilder.AddOutbox().AddInbox();
+
+    /// <summary>
+    /// Adds only the OutboxMessages table: for a module that publishes events but consumes none (e.g. Courses).
+    /// </summary>
+    public static ModelBuilder AddOutbox(this ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<OutboxMessage>(builder =>
         {
@@ -72,7 +85,7 @@ public static class MessagingModelBuilderExtensions
             builder.HasIndex(m => new { m.ProcessedAt, m.OccurredAt });
         });
 
-        return modelBuilder.AddInbox();
+        return modelBuilder;
     }
 
     /// <summary>

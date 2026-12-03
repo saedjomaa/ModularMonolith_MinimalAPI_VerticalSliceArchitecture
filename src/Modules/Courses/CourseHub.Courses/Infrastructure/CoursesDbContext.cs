@@ -7,6 +7,7 @@ namespace CourseHub.Courses.Infrastructure;
 /// <summary>
 /// The Courses module's own DbContext, in the "courses" schema.
 /// Domain events of saved aggregates become outbox messages automatically (OutboxInterceptor).
+/// Courses consumes no events, so it has an outbox but no inbox.
 /// </summary>
 internal sealed class CoursesDbContext(DbContextOptions<CoursesDbContext> options) : DbContext(options)
 {
@@ -18,6 +19,6 @@ internal sealed class CoursesDbContext(DbContextOptions<CoursesDbContext> option
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CoursesDbContext).Assembly);
-        modelBuilder.AddOutboxAndInbox();
+        modelBuilder.AddOutbox(); // publishes only
     }
 }
